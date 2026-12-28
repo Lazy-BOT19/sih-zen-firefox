@@ -93,65 +93,58 @@ function renderIcon(size) {
       const v = (y + 0.5) / size;
       const px = [0, 0, 0, 0];
 
-      // Outer rounded squircle badge
-      const bgD = roundedRectSDF(u, v, 0.5, 0.5, 0.45, 0.45, 0.21);
+      // Outer rounded square badge (Steam dark navy #171a21 -> #1b2838 -> #2a475e)
+      const bgD = roundedRectSDF(u, v, 0.5, 0.5, 0.45, 0.45, 0.14);
       const bgAlpha = 1 - smoothstep(-aa, aa, bgD);
       if (bgAlpha > 0) {
-        const diag = clamp((u * 0.65 + v * 0.55) - 0.1);
-        const r = Math.round(14 + diag * 12);
-        const g = Math.round(25 + diag * 16);
-        const b = Math.round(40 + diag * 22);
+        const diag = clamp((u * 0.5 + v * 0.65) - 0.08);
+        const r = Math.round(23 + diag * 19);
+        const g = Math.round(26 + diag * 45);
+        const b = Math.round(33 + diag * 61);
         blend(px, r, g, b, bgAlpha);
 
-        // Subtle inner rim highlight (Zen teal -> Steam blue)
-        const rim = 1 - smoothstep(0.0, 0.045, Math.abs(bgD + 0.025));
+        // Steam Blue crisp border rim (#66c0f4)
+        const rim = 1 - smoothstep(0.0, 0.04, Math.abs(bgD + 0.022));
         if (rim > 0) {
-          const t = clamp(u);
-          blend(
-            px,
-            94 * (1 - t) + 102 * t,
-            234 * (1 - t) + 192 * t,
-            212 * (1 - t) + 244 * t,
-            rim * bgAlpha * 0.72,
-          );
+          blend(px, 102, 192, 244, rim * bgAlpha * 0.85);
         }
       }
 
-      // 2x2 inventory grid motif in center with glowing bottom-right diamond accent
+      // 2x2 Steam inventory grid motif with signature Steam Green value tile
       const cells = [
         { cx: 0.355, cy: 0.355, color: [102, 192, 244], accent: false },
-        { cx: 0.645, cy: 0.355, color: [94, 234, 212], accent: false },
-        { cx: 0.355, cy: 0.645, color: [148, 212, 255], accent: false },
-        { cx: 0.645, cy: 0.645, color: [94, 234, 212], accent: true },
+        { cx: 0.645, cy: 0.355, color: [102, 192, 244], accent: false },
+        { cx: 0.355, cy: 0.645, color: [198, 212, 223], accent: false },
+        { cx: 0.645, cy: 0.645, color: [117, 176, 34], accent: true },
       ];
 
       for (const cell of cells) {
-        const d = roundedRectSDF(u, v, cell.cx, cell.cy, 0.115, 0.115, 0.04);
+        const d = roundedRectSDF(u, v, cell.cx, cell.cy, 0.115, 0.115, 0.025);
         const a = 1 - smoothstep(-aa, aa, d);
         if (a > 0) {
           if (cell.accent) {
-            // Solid bright Zen accent tile with crisp value highlight
+            // Signature Steam Green tile (#588a1b -> #8ed629)
             const grad = clamp((u - cell.cx + 0.115) / 0.23);
             blend(
               px,
-              Math.round(56 + grad * 38),
-              Math.round(189 + grad * 45),
-              Math.round(248 - grad * 36),
-              a * 0.96,
+              Math.round(88 + grad * 54),
+              Math.round(138 + grad * 76),
+              Math.round(27 + grad * 14),
+              a * 0.98,
             );
-            // Tiny white diamond spark inside bottom-right cell
+            // Crisp dark diamond mark inside Steam green cell
             const dx = Math.abs(u - cell.cx);
             const dy = Math.abs(v - cell.cy);
-            const diamond = dx + dy - 0.055;
+            const diamond = dx + dy - 0.052;
             const da = 1 - smoothstep(-aa, aa, diamond);
             if (da > 0) {
-              blend(px, 12, 24, 38, da * 0.9);
+              blend(px, 210, 239, 169, da * 0.92);
             }
           } else {
-            // Translucent dark-glass tile with bright border
-            blend(px, cell.color[0], cell.color[1], cell.color[2], a * 0.22);
+            // Native Steam recessed inventory slot
+            blend(px, 16, 24, 34, a * 0.72);
             const stroke = 1 - smoothstep(0.0, 0.022, Math.abs(d + 0.01));
-            blend(px, cell.color[0], cell.color[1], cell.color[2], stroke * 0.95);
+            blend(px, cell.color[0], cell.color[1], cell.color[2], stroke * 0.9);
           }
         }
       }
@@ -170,24 +163,21 @@ function renderIcon(size) {
 const SVG_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0e1928"/>
-      <stop offset="100%" stop-color="#1a293e"/>
+      <stop offset="0%" stop-color="#171a21"/>
+      <stop offset="55%" stop-color="#1b2838"/>
+      <stop offset="100%" stop-color="#2a475e"/>
     </linearGradient>
-    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#5eead4"/>
-      <stop offset="100%" stop-color="#66c0f4"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#5eead4"/>
+    <linearGradient id="steamGreen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#75b022"/>
+      <stop offset="100%" stop-color="#588a1b"/>
     </linearGradient>
   </defs>
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)" stroke="url(#rim)" stroke-width="4"/>
-  <rect x="30" y="30" width="30" height="30" rx="7" fill="#66c0f4" fill-opacity="0.22" stroke="#66c0f4" stroke-width="3"/>
-  <rect x="68" y="30" width="30" height="30" rx="7" fill="#5eead4" fill-opacity="0.22" stroke="#5eead4" stroke-width="3"/>
-  <rect x="30" y="68" width="30" height="30" rx="7" fill="#94d4ff" fill-opacity="0.22" stroke="#94d4ff" stroke-width="3"/>
-  <rect x="68" y="68" width="30" height="30" rx="7" fill="url(#accent)"/>
-  <polygon points="83,75 91,83 83,91 75,83" fill="#0c1826"/>
+  <rect x="6" y="6" width="116" height="116" rx="18" fill="url(#bg)" stroke="#66c0f4" stroke-width="4"/>
+  <rect x="30" y="30" width="30" height="30" rx="4" fill="#101822" stroke="#66c0f4" stroke-width="3"/>
+  <rect x="68" y="30" width="30" height="30" rx="4" fill="#101822" stroke="#66c0f4" stroke-width="3"/>
+  <rect x="30" y="68" width="30" height="30" rx="4" fill="#101822" stroke="#c6d4df" stroke-width="3"/>
+  <rect x="68" y="68" width="30" height="30" rx="4" fill="url(#steamGreen)" stroke="#8ed629" stroke-width="2"/>
+  <polygon points="83,75 91,83 83,91 75,83" fill="#d2efa9"/>
 </svg>
 `;
 

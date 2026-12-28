@@ -1,22 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0e1928"/>
-      <stop offset="100%" stop-color="#1a293e"/>
+      <stop offset="0%" stop-color="#171a21"/>
+      <stop offset="55%" stop-color="#1b2838"/>
+      <stop offset="100%" stop-color="#2a475e"/>
     </linearGradient>
-    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#5eead4"/>
-      <stop offset="100%" stop-color="#66c0f4"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#5eead4"/>
+    <linearGradient id="steamGreen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#75b022"/>
+      <stop offset="100%" stop-color="#588a1b"/>
     </linearGradient>
   </defs>
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)" stroke="url(#rim)" stroke-width="4"/>
-  <rect x="30" y="30" width="30" height="30" rx="7" fill="#66c0f4" fill-opacity="0.22" stroke="#66c0f4" stroke-width="3"/>
-  <rect x="68" y="30" width="30" height="30" rx="7" fill="#5eead4" fill-opacity="0.22" stroke="#5eead4" stroke-width="3"/>
-  <rect x="30" y="68" width="30" height="30" rx="7" fill="#94d4ff" fill-opacity="0.22" stroke="#94d4ff" stroke-width="3"/>
-  <rect x="68" y="68" width="30" height="30" rx="7" fill="url(#accent)"/>
-  <polygon points="83,75 91,83 83,91 75,83" fill="#0c1826"/>
+  <rect x="6" y="6" width="116" height="116" rx="18" fill="url(#bg)" stroke="#66c0f4" stroke-width="4"/>
+  <rect x="30" y="30" width="30" height="30" rx="4" fill="#101822" stroke="#66c0f4" stroke-width="3"/>
+  <rect x="68" y="30" width="30" height="30" rx="4" fill="#101822" stroke="#66c0f4" stroke-width="3"/>
+  <rect x="30" y="68" width="30" height="30" rx="4" fill="#101822" stroke="#c6d4df" stroke-width="3"/>
+  <rect x="68" y="68" width="30" height="30" rx="4" fill="url(#steamGreen)" stroke="#8ed629" stroke-width="2"/>
+  <polygon points="83,75 91,83 83,91 75,83" fill="#d2efa9"/>
 </svg>
