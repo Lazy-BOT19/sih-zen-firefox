@@ -156,9 +156,6 @@ export function openBulkSellModal(
   );
 
   modal.body.appendChild(
-    el('div', { className: 'sihz-alert sihz-alert-warn', text: t('bulkConfirmWarning') }),
-  );
-  modal.body.appendChild(
     el('div', {
       className: 'sihz-stat-sub',
       style: { marginTop: '6px' },

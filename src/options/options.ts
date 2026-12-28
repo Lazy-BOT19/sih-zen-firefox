@@ -112,10 +112,7 @@ async function initOptions(): Promise<void> {
           src: webext.runtime.getURL('icons/icon-96.png'),
           alt: 'SIH Zen',
         }),
-        el('div', {}, [
-          el('h1', { className: 'opt-title', text: t('optTitle') }),
-          el('p', { className: 'opt-subtitle', text: t('optSubtitle') }),
-        ]),
+        el('h1', { className: 'opt-title', text: t('optTitle') }),
       ]),
       langSwitch,
     ]);
@@ -261,23 +258,12 @@ async function initOptions(): Promise<void> {
         void patchSetting({ csfloatApiKey: csfloatKeyInput.value.trim() }),
       );
 
-      const pricempireInput = el('input', {
-        type: 'password',
-        className: 'field-input',
-        value: settings.pricempireApiKey,
-        placeholder: '••••••••',
-      });
-      pricempireInput.addEventListener('change', () =>
-        void patchSetting({ pricempireApiKey: pricempireInput.value.trim() }),
-      );
-
       card.append(
         renderField(t('optPrimarySource'), srcSel),
         renderField(t('optCacheTtl'), ttlInput),
         renderField(t('optRateLimit'), delayInput),
         renderField(t('optFloatServer'), floatUrlInput, t('optFloatServerHint')),
         renderField(t('optCsfloatKey'), csfloatKeyInput, t('optCsfloatKeyHint')),
-        renderField(t('optPricempireKey'), pricempireInput, t('optPricempireKeyHint')),
       );
     } else if (activeTab === 'inventory') {
       const qsModeSel = el('select', { className: 'field-select' }, [

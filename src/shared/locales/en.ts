@@ -1,7 +1,6 @@
 export const en = {
   // Brand & common
   appName: 'SIH Zen',
-  appSubtitle: 'Steam Inventory Helper for Zen & Firefox',
   loading: 'Loading...',
   close: 'Close',
   cancel: 'Cancel',
@@ -19,7 +18,7 @@ export const en = {
   all: 'All',
   none: 'None',
   refresh: 'Refresh',
-  openSettings: 'Full Settings',
+  openSettings: 'Settings',
   itemsCount: '{count} items',
   selectedCount: '{count} selected',
 
@@ -126,10 +125,9 @@ export const en = {
   bulkFinished: 'Finished: {ok} listed, {confirm} need mobile confirmation, {failed} failed.',
   bulkAborted: 'Stopped by user.',
   bulkSafetyNotice: 'Items will be listed sequentially with a {delay}ms delay to respect Steam rate limits.',
-  bulkConfirmWarning: 'Please verify buyer-pays and net seller-receives prices before listing.',
 
   // Market pages
-  marketCompTitle: 'SIH Zen — Market Overview',
+  marketCompTitle: 'Market comparison',
   marketArbitrage: 'Skinport vs Steam Net',
   marketArbitrageCsfloat: 'CSFloat vs Steam Net',
   marketPerPage: 'Per page',
@@ -139,7 +137,7 @@ export const en = {
   marketSortFloatAsc: 'Float ↑',
   marketFetchAllFloats: 'Fetch Visible Floats',
   marketFloatBtn: 'Float',
-  marketActiveTotalTitle: 'SIH Zen — Active Listings Summary',
+  marketActiveTotalTitle: 'Active listings',
   marketTotalBuyerPays: 'Total Listed (Buyer)',
   marketTotalSellerNet: 'Expected Payout (Net)',
   marketSelectAll: 'Select All',
@@ -149,7 +147,7 @@ export const en = {
   marketListingCount: '{count} listings',
 
   // Trade offers
-  tradeEvalTitle: 'SIH Zen — Trade Evaluator',
+  tradeEvalTitle: 'Trade value',
   tradeYouGive: 'You Give',
   tradeYouReceive: 'You Receive',
   tradeNetDiff: 'Net Difference',
@@ -180,28 +178,24 @@ export const en = {
   notifTradeBody: 'You have {count} pending incoming trade offer(s) on Steam.',
 
   // Popup
-  popupModuleInventory: 'Inventory Valuation',
-  popupModuleStacking: 'Item Stacking',
-  popupModuleQuickSell: 'Quick & Bulk Sell',
-  popupModuleMarket: 'Market Enhancer',
-  popupModuleTrade: 'Trade Evaluator',
-  popupModuleAntiScam: 'Anti-Scam Alerts',
-  popupModuleProfile: 'Profile Bar',
+  popupModuleInventory: 'Inventory',
+  popupModuleStacking: 'Stack duplicates',
+  popupModuleQuickSell: 'Quick & bulk sell',
+  popupModuleMarket: 'Market',
+  popupModuleTrade: 'Trade offers',
+  popupModuleAntiScam: 'Trade alerts',
+  popupModuleProfile: 'Profile bar',
   popupPriceSource: 'Price Source',
   popupCurrency: 'Currency',
   popupCurrencyAuto: 'Auto (Steam Wallet)',
-  popupCacheStats: '{steam} Steam · {floats} Floats · {apps} Bulk',
   popupClearCache: 'Clear Cache',
   popupCacheCleared: 'Cache cleared',
-  popupLinksTitle: 'Quick Steam Links',
   popupLinkInventory: 'My Inventory',
   popupLinkMarket: 'Market',
   popupLinkTrades: 'Trade Offers',
-  popupPrivacyBadge: 'Local-only · Zero telemetry',
 
   // Options page
-  optTitle: 'SIH Zen Settings',
-  optSubtitle: 'Configure pricing sources, Steam fees, CS2 float lookup, trade alerts, and language.',
+  optTitle: 'Settings',
   optTabGeneral: 'General',
   optTabPricing: 'Pricing & APIs',
   optTabInventory: 'Inventory & Sell',
@@ -219,11 +213,9 @@ export const en = {
   optCacheTtl: 'Price Cache TTL (minutes)',
   optRateLimit: 'Steam Request Delay (ms)',
   optCsfloatKey: 'CSFloat API Key (optional)',
-  optCsfloatKeyHint: 'Used for live CSFloat listing lookups and authenticated float requests.',
+  optCsfloatKeyHint: 'Optional. Used for live CSFloat prices and float lookups.',
   optFloatServer: 'Float Inspect Server URL',
-  optFloatServerHint: 'Default uses public CSFloat endpoint. You can point to a self-hosted csfloat/inspect instance.',
-  optPricempireKey: 'Pricempire API Key (optional)',
-  optPricempireKeyHint: 'Stored locally for future multi-market comparison integrations.',
+  optFloatServerHint: 'Optional self-hosted csfloat/inspect URL.',
 
   optQuickSellMode: 'Default Quick-Sell Mode',
   optQuickSellUndercut: 'Lowest minus 0.01',

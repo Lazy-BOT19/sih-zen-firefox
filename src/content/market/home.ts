@@ -37,10 +37,7 @@ export function initMarketHomePage(
 
   const panel = el('div', { id: 'sihz-active-listings-bar', className: 'sihz-panel' }, [
     el('div', { className: 'sihz-panel-header' }, [
-      el('div', { className: 'sihz-brand' }, [
-        el('span', { className: 'sihz-brand-dot' }),
-        document.createTextNode(t('marketActiveTotalTitle')),
-      ]),
+      el('div', { className: 'sihz-brand', text: t('marketActiveTotalTitle') }),
     ]),
     el('div', { className: 'sihz-stats-grid' }, [
       el('div', { className: 'sihz-stat-card' }, [

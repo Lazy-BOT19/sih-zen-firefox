@@ -73,10 +73,7 @@ async function initTradeOffer(): Promise<void> {
 
   const panel = el('div', { id: 'sihz-trade-panel', className: 'sihz-panel' }, [
     el('div', { className: 'sihz-panel-header' }, [
-      el('div', { className: 'sihz-brand' }, [
-        el('span', { className: 'sihz-brand-dot' }),
-        document.createTextNode(t('tradeEvalTitle')),
-      ]),
+      el('div', { className: 'sihz-brand', text: t('tradeEvalTitle') }),
       currencyPill,
     ]),
     el('div', { className: 'sihz-stats-grid' }, [

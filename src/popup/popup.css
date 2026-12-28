@@ -6,8 +6,7 @@
 
 body {
   margin: 0;
-  width: 360px;
-  min-height: 430px;
+  width: 340px;
   background: linear-gradient(180deg, #1b2838 0%, #171a21 100%);
   color: #c6d4df;
   font-family: "Motiva Sans", Arial, Helvetica, sans-serif;
@@ -51,11 +50,6 @@ body {
   color: #ffffff;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-}
-
-.brand-sub {
-  font-size: 10.5px;
-  color: #8f98a0;
 }
 
 .lang-switch {
@@ -199,23 +193,17 @@ body {
   background: #ffffff;
 }
 
-.cache-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.cache-pill {
-  font-size: 11px;
-  color: #8f98a0;
-  font-variant-numeric: tabular-nums;
-}
-
 .links-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 5px;
+}
+
+.popup-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 12px;
 }
 
 .btn {
@@ -242,13 +230,11 @@ body {
 }
 
 .btn-primary {
-  width: calc(100% - 24px);
-  margin: 0 12px;
   background: linear-gradient(to right, #75b022 5%, #588a1b 95%);
   border: 1px solid #4c6b22;
   color: #d2efa9;
-  padding: 7px 10px;
-  font-size: 12.5px;
+  padding: 6px 10px;
+  font-size: 12px;
   font-weight: 500;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
 }
@@ -257,16 +243,4 @@ body {
   background: linear-gradient(to right, #8ed629 5%, #6aa621 95%);
   border-color: #75b022;
   color: #ffffff;
-}
-
-.btn-sm {
-  padding: 3px 8px;
-  font-size: 11px;
-}
-
-.footer-note {
-  text-align: center;
-  font-size: 10px;
-  color: #8f98a0;
-  padding: 0 12px;
 }

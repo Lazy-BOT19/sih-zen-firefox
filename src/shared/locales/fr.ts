@@ -3,7 +3,6 @@ import type { TranslationKey } from './en';
 export const fr: Record<TranslationKey, string> = {
   // Brand & common
   appName: 'SIH Zen',
-  appSubtitle: 'Steam Inventory Helper pour Zen & Firefox',
   loading: 'Chargement...',
   close: 'Fermer',
   cancel: 'Annuler',
@@ -21,7 +20,7 @@ export const fr: Record<TranslationKey, string> = {
   all: 'Tout',
   none: 'Aucun',
   refresh: 'Actualiser',
-  openSettings: 'Paramètres complets',
+  openSettings: 'Paramètres',
   itemsCount: '{count} objets',
   selectedCount: '{count} sélectionnés',
 
@@ -128,10 +127,9 @@ export const fr: Record<TranslationKey, string> = {
   bulkFinished: 'Terminé : {ok} en vente, {confirm} à confirmer sur mobile, {failed} échec(s).',
   bulkAborted: 'Arrêté par l’utilisateur.',
   bulkSafetyNotice: 'Les objets sont mis en vente séquentiellement avec {delay} ms de délai pour respecter les limites Steam.',
-  bulkConfirmWarning: 'Vérifiez bien les prix acheteur et vendeur net avant de lancer la vente.',
 
   // Market pages
-  marketCompTitle: 'SIH Zen — Aperçu du marché',
+  marketCompTitle: 'Comparaison marché',
   marketArbitrage: 'Skinport vs Steam Net',
   marketArbitrageCsfloat: 'CSFloat vs Steam Net',
   marketPerPage: 'Par page',
@@ -141,7 +139,7 @@ export const fr: Record<TranslationKey, string> = {
   marketSortFloatAsc: 'Float ↑',
   marketFetchAllFloats: 'Charger les floats visibles',
   marketFloatBtn: 'Float',
-  marketActiveTotalTitle: 'SIH Zen — Résumé des annonces actives',
+  marketActiveTotalTitle: 'Annonces actives',
   marketTotalBuyerPays: 'Total affiché (Acheteur)',
   marketTotalSellerNet: 'Total attendu (Net)',
   marketSelectAll: 'Tout sélectionner',
@@ -151,7 +149,7 @@ export const fr: Record<TranslationKey, string> = {
   marketListingCount: '{count} annonces',
 
   // Trade offers
-  tradeEvalTitle: 'SIH Zen — Évaluateur d’échange',
+  tradeEvalTitle: 'Valeur de l’échange',
   tradeYouGive: 'Vous donnez',
   tradeYouReceive: 'Vous recevez',
   tradeNetDiff: 'Différence nette',
@@ -182,28 +180,24 @@ export const fr: Record<TranslationKey, string> = {
   notifTradeBody: 'Vous avez {count} offre(s) d’échange entrante(s) en attente sur Steam.',
 
   // Popup
-  popupModuleInventory: 'Estimation d’inventaire',
-  popupModuleStacking: 'Empilement d’objets',
-  popupModuleQuickSell: 'Vente rapide & en masse',
-  popupModuleMarket: 'Marché Steam amélioré',
-  popupModuleTrade: 'Évaluateur d’échanges',
-  popupModuleAntiScam: 'Alertes anti-arnaque',
+  popupModuleInventory: 'Inventaire',
+  popupModuleStacking: 'Empiler les doublons',
+  popupModuleQuickSell: 'Vente rapide & groupée',
+  popupModuleMarket: 'Marché',
+  popupModuleTrade: 'Offres d’échange',
+  popupModuleAntiScam: 'Alertes d’échange',
   popupModuleProfile: 'Barre de profil',
   popupPriceSource: 'Source de prix',
   popupCurrency: 'Devise',
   popupCurrencyAuto: 'Auto (Portefeuille Steam)',
-  popupCacheStats: '{steam} Steam · {floats} Floats · {apps} Bulk',
   popupClearCache: 'Vider le cache',
   popupCacheCleared: 'Cache vidé',
-  popupLinksTitle: 'Accès rapide Steam',
   popupLinkInventory: 'Mon inventaire',
   popupLinkMarket: 'Marché',
   popupLinkTrades: 'Offres d’échange',
-  popupPrivacyBadge: '100 % local · Zéro télémétrie',
 
   // Options page
-  optTitle: 'Paramètres SIH Zen',
-  optSubtitle: 'Configurez les sources de prix, les frais Steam, l’API float CS2, les alertes d’échange et la langue.',
+  optTitle: 'Paramètres',
   optTabGeneral: 'Général',
   optTabPricing: 'Prix & APIs',
   optTabInventory: 'Inventaire & Vente',
@@ -221,11 +215,9 @@ export const fr: Record<TranslationKey, string> = {
   optCacheTtl: 'Durée du cache prix (minutes)',
   optRateLimit: 'Délai entre requêtes Steam (ms)',
   optCsfloatKey: 'Clé API CSFloat (optionnel)',
-  optCsfloatKeyHint: 'Utilisée pour les prix CSFloat en direct et les requêtes float authentifiées.',
+  optCsfloatKeyHint: 'Optionnel. Pour les prix CSFloat en direct et les floats.',
   optFloatServer: 'URL du serveur d’inspection float',
-  optFloatServerHint: 'Par défaut : endpoint public CSFloat. Vous pouvez utiliser votre instance csfloat/inspect auto-hébergée.',
-  optPricempireKey: 'Clé API Pricempire (optionnel)',
-  optPricempireKeyHint: 'Stockée localement pour les futures comparaisons multi-marchés.',
+  optFloatServerHint: 'URL optionnelle d’une instance csfloat/inspect.',
 
   optQuickSellMode: 'Mode de vente rapide par défaut',
   optQuickSellUndercut: 'Prix min moins 0,01',

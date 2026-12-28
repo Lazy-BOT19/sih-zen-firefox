@@ -191,10 +191,7 @@ async function initInventory(): Promise<void> {
 
   toolbar.append(
     el('div', { className: 'sihz-panel-header' }, [
-      el('div', { className: 'sihz-brand' }, [
-        el('span', { className: 'sihz-brand-dot' }),
-        document.createTextNode(`${t('appName')} — ${t('invTotalValue')}`),
-      ]),
+      el('div', { className: 'sihz-brand', text: t('invTotalValue') }),
       currencyPill,
     ]),
     el('div', { className: 'sihz-stats-grid' }, [

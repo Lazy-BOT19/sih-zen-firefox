@@ -100,10 +100,7 @@ async function initProfile(): Promise<void> {
 
   const bar = el('div', { id: 'sihz-profile-bar', className: 'sihz-panel' }, [
     el('div', { className: 'sihz-controls-row', style: { marginTop: '0' } }, [
-      el('div', { className: 'sihz-brand', style: { marginRight: '6px' } }, [
-        el('span', { className: 'sihz-brand-dot' }),
-        document.createTextNode(t('profileBarTitle')),
-      ]),
+      el('div', { className: 'sihz-brand', style: { marginRight: '6px' }, text: t('profileBarTitle') }),
       el('button', {
         type: 'button',
         className: 'sihz-btn',

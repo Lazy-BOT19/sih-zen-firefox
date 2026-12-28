@@ -4,11 +4,11 @@
     "description": "Nom d'affichage de l'extension"
   },
   "extDescription": {
-    "message": "Estimation d'inventaire Steam respectueuse de la vie privée, empilement d'objets, vente en masse, floats & stickers CS2, comparaison de marché et évaluation d'échanges pour Zen Browser & Firefox.",
+    "message": "Estimation d'inventaire Steam, empilement d'objets, vente en masse, floats & stickers CS2, comparaison de marché et évaluation d'échanges pour Zen Browser & Firefox.",
     "description": "Description de l'extension"
   },
   "actionTitle": {
-    "message": "SIH Zen — Ouvrir les contrôles",
+    "message": "SIH Zen",
     "description": "Infobulle de l'icône"
   }
 }

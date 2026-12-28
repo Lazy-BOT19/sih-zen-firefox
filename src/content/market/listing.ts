@@ -95,10 +95,7 @@ export async function initMarketListingPage(
 
   bar.append(
     el('div', { className: 'sihz-panel-header' }, [
-      el('div', { className: 'sihz-brand' }, [
-        el('span', { className: 'sihz-brand-dot' }),
-        document.createTextNode(t('marketCompTitle')),
-      ]),
+      el('div', { className: 'sihz-brand', text: t('marketCompTitle') }),
       el('div', { className: 'sihz-controls-row', style: { marginTop: '0' } }, [
         el('a', {
           className: 'sihz-btn',

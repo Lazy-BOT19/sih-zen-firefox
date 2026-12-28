@@ -2,7 +2,7 @@ import { resolveLanguage, setActiveLanguage, t, type TranslationKey } from '../s
 import type { CurrencyCode, ExtensionSettings, PriceSource } from '../shared/types';
 import { webext } from '../shared/webext';
 import { clearNode, el } from '../content/common/dom';
-import { bgClearCache, bgGetCacheStats, bgGetSettings, bgUpdateSettings } from '../content/common/messenger';
+import { bgClearCache, bgGetSettings, bgUpdateSettings } from '../content/common/messenger';
 
 const CURRENCY_OPTIONS: Array<{ value: CurrencyCode; labelKey?: TranslationKey; label?: string }> = [
   { value: 'AUTO', labelKey: 'popupCurrencyAuto' },
@@ -37,8 +37,6 @@ async function renderPopup(): Promise<void> {
   let settings = await bgGetSettings();
   let lang = resolveLanguage(settings.language, webext.i18n.getUILanguage());
   setActiveLanguage(lang);
-
-  const stats = await bgGetCacheStats();
 
   const render = () => {
     clearNode(root);
@@ -78,10 +76,7 @@ async function renderPopup(): Promise<void> {
           src: webext.runtime.getURL('icons/icon-48.png'),
           alt: 'SIH Zen',
         }),
-        el('div', {}, [
-          el('h1', { className: 'brand-title', text: t('appName') }),
-          el('div', { className: 'brand-sub', text: 'Zen & Firefox' }),
-        ]),
+        el('h1', { className: 'brand-title', text: t('appName') }),
       ]),
       el('div', { className: 'lang-switch' }, [enBtn, frBtn]),
     ]);
@@ -142,58 +137,44 @@ async function renderPopup(): Promise<void> {
 
     const modulesCard = el('div', { className: 'section-card' }, [toggleList]);
 
-    const cachePill = el('span', {
-      className: 'cache-pill',
-      text: t('popupCacheStats', {
-        steam: stats.steamEntries,
-        floats: stats.floatEntries,
-        apps: stats.skinportApps.length,
+    const linksCard = el('div', { className: 'section-card links-grid' }, [
+      el('a', {
+        className: 'btn',
+        href: 'https://steamcommunity.com/my/inventory/',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: t('popupLinkInventory'),
       }),
-    });
+      el('a', {
+        className: 'btn',
+        href: 'https://steamcommunity.com/market/',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: t('popupLinkMarket'),
+      }),
+      el('a', {
+        className: 'btn',
+        href: 'https://steamcommunity.com/my/tradeoffers/',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: t('popupLinkTrades'),
+      }),
+    ]);
 
     const clearBtn = el('button', {
       type: 'button',
-      className: 'btn btn-sm',
+      className: 'btn',
       text: t('popupClearCache'),
       on: {
         click: async () => {
           await bgClearCache();
-          stats.steamEntries = 0;
-          stats.floatEntries = 0;
-          stats.skinportApps = [];
-          cachePill.textContent = t('popupCacheCleared');
+          clearBtn.textContent = t('popupCacheCleared');
+          window.setTimeout(() => {
+            clearBtn.textContent = t('popupClearCache');
+          }, 1800);
         },
       },
     });
-
-    const cacheCard = el('div', { className: 'section-card cache-row' }, [cachePill, clearBtn]);
-
-    const linksCard = el('div', { className: 'section-card' }, [
-      el('div', { className: 'field-label', text: t('popupLinksTitle') }),
-      el('div', { className: 'links-grid' }, [
-        el('a', {
-          className: 'btn',
-          href: 'https://steamcommunity.com/my/inventory/',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: t('popupLinkInventory'),
-        }),
-        el('a', {
-          className: 'btn',
-          href: 'https://steamcommunity.com/market/',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: t('popupLinkMarket'),
-        }),
-        el('a', {
-          className: 'btn',
-          href: 'https://steamcommunity.com/my/tradeoffers/',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: t('popupLinkTrades'),
-        }),
-      ]),
-    ]);
 
     const optionsBtn = el('button', {
       type: 'button',
@@ -211,10 +192,8 @@ async function renderPopup(): Promise<void> {
       header,
       selectCard,
       modulesCard,
-      cacheCard,
       linksCard,
-      optionsBtn,
-      el('div', { className: 'footer-note', text: t('popupPrivacyBadge') }),
+      el('div', { className: 'popup-actions' }, [clearBtn, optionsBtn]),
     );
   };
 
