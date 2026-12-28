@@ -64,6 +64,9 @@ export const fr: Record<TranslationKey, string> = {
   invUnpriced: 'Sans prix',
   invNoMarketableSelected: 'Aucun objet vendable sélectionné.',
   invPricedSummary: '{priced}/{total} objets évalués.',
+  invPricingProgress: 'Évaluation {done}/{total} ({source})...',
+  invCsfloatKeyMissing: 'Ajoutez une clé API CSFloat dans les Paramètres pour charger les prix CSFloat.',
+  invRateLimitedPause: 'Limite de requêtes atteinte sur {source}, courte pause...',
   invCacheFallback: 'Prix en cache utilisés',
 
   // Item detail panel
@@ -90,7 +93,7 @@ export const fr: Record<TranslationKey, string> = {
   detailStickersTotal: 'Valeur totale stickers',
   detailOpenSteam: 'Marché Steam',
   detailOpenSkinport: 'Skinport',
-  detailOpenCsfloat: 'CSFloat DB',
+  detailOpenCsfloat: 'CSFloat',
   detailFloatRateLimited: 'Limite de requêtes atteinte sur l’API float. Configurez un serveur d’inspection dans les Paramètres.',
   detailFloatServerRequired: 'API float publique indisponible. Ajoutez votre URL csfloat/inspect auto-hébergée dans les Paramètres.',
   detailFloatError: 'Impossible de récupérer le float.',
@@ -130,6 +133,7 @@ export const fr: Record<TranslationKey, string> = {
   // Market pages
   marketCompTitle: 'SIH Zen — Aperçu du marché',
   marketArbitrage: 'Skinport vs Steam Net',
+  marketArbitrageCsfloat: 'CSFloat vs Steam Net',
   marketPerPage: 'Par page',
   marketSortBy: 'Trier',
   marketSortDefault: 'Par défaut',

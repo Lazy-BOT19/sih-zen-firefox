@@ -3,6 +3,7 @@ import {
   detectSpecialPrefix,
   extractInspectLink,
   extractWearTier,
+  getCsfloatMarketUrl,
   getDopplerPhase,
   getWearTierFromFloat,
   parseStickersFromDescriptions,
@@ -100,5 +101,15 @@ describe('cs2-parser', () => {
       '998877',
     );
     expect(url).toContain('S76561198000000000A998877D12345');
+  });
+
+  it('builds CSFloat marketplace search URLs targeting the exact product', () => {
+    const url = getCsfloatMarketUrl('StatTrak™ AK-47 | Redline (Field-Tested)');
+    expect(url.startsWith('https://csfloat.com/search?market_hash_name=')).toBe(true);
+    expect(url).toContain('sort_by=lowest_price');
+    expect(url).toContain(encodeURIComponent('StatTrak™ AK-47 | Redline (Field-Tested)'));
+
+    const knifeUrl = getCsfloatMarketUrl('★ Karambit | Doppler (Factory New)');
+    expect(knifeUrl).toContain(encodeURIComponent('★ Karambit | Doppler (Factory New)'));
   });
 });

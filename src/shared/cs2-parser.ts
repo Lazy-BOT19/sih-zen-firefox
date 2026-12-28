@@ -238,6 +238,10 @@ export function getSkinportItemUrl(marketHashName: string, appId = 730): string 
   return `https://skinport.com/market?appid=${appId}&search=${query}`;
 }
 
+export function getCsfloatMarketUrl(marketHashName: string): string {
+  return `https://csfloat.com/search?market_hash_name=${encodeURIComponent(marketHashName)}&sort_by=lowest_price`;
+}
+
 export function getCsfloatDbUrl(marketHashName: string): string {
   return `https://csfloat.com/db?name=${encodeURIComponent(marketHashName)}`;
 }

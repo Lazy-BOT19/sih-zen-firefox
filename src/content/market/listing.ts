@@ -1,6 +1,6 @@
 import {
   formatFloatValue,
-  getCsfloatDbUrl,
+  getCsfloatMarketUrl,
   getSkinportItemUrl,
   getWearTierFromFloat,
   parseStickersFromDescriptions,
@@ -14,6 +14,7 @@ import {
 } from '../../shared/currency';
 import { getActiveLanguage, t } from '../../shared/i18n';
 import { calculateSellerReceivesFromBuyerPays } from '../../shared/steam-fees';
+import { onSettingsChanged } from '../../shared/storage';
 import type { ExtensionSettings, PageContextData, ResolvedCurrencyCode } from '../../shared/types';
 import { callBridge } from '../common/bridge-client';
 import { debounce, el, showToast } from '../common/dom';
@@ -45,10 +46,12 @@ export async function initMarketListingPage(
 
   const appId = Number.parseInt(match[1], 10);
   const marketHashName = decodeURIComponent(match[2]);
-  const currency: ResolvedCurrencyCode =
-    settings.currency !== 'AUTO'
-      ? settings.currency
+  let activeSettings = settings;
+  const resolveCurrency = (): ResolvedCurrencyCode =>
+    activeSettings.currency !== 'AUTO'
+      ? activeSettings.currency
       : resolveSteamCurrencyCode(pageCtx.walletCurrencyId, 'EUR');
+  let currency: ResolvedCurrencyCode = resolveCurrency();
   const lang = getActiveLanguage();
 
   const anchor =
@@ -60,7 +63,15 @@ export async function initMarketListingPage(
   const bar = el('div', { id: 'sihz-market-bar', className: 'sihz-panel' });
   const statSteamLowest = el('div', { className: 'sihz-stat-value', text: '—' });
   const statSteamNet = el('div', { className: 'sihz-stat-value is-accent', text: '—' });
-  const statSkinport = el('div', { className: 'sihz-stat-value', text: '—' });
+  const statCompareLabel = el('div', {
+    className: 'sihz-stat-label',
+    text: activeSettings.priceSource === 'csfloat' ? t('detailCsfloatLowest') : t('detailSkinportMin'),
+  });
+  const statCompare = el('div', { className: 'sihz-stat-value', text: '—' });
+  const statArbitrageLabel = el('div', {
+    className: 'sihz-stat-label',
+    text: activeSettings.priceSource === 'csfloat' ? t('marketArbitrageCsfloat') : t('marketArbitrage'),
+  });
   const statArbitrage = el('div', { className: 'sihz-stat-value', text: '—' });
 
   const perPageSelect = el('select', { className: 'sihz-select' }, [
@@ -99,7 +110,7 @@ export async function initMarketListingPage(
         appId === 730
           ? el('a', {
               className: 'sihz-btn',
-              href: getCsfloatDbUrl(marketHashName),
+              href: getCsfloatMarketUrl(marketHashName),
               target: '_blank',
               rel: 'noopener noreferrer',
               text: t('detailOpenCsfloat'),
@@ -117,11 +128,11 @@ export async function initMarketListingPage(
         statSteamNet,
       ]),
       el('div', { className: 'sihz-stat-card' }, [
-        el('div', { className: 'sihz-stat-label', text: t('detailSkinportMin') }),
-        statSkinport,
+        statCompareLabel,
+        statCompare,
       ]),
       el('div', { className: 'sihz-stat-card' }, [
-        el('div', { className: 'sihz-stat-label', text: t('marketArbitrage') }),
+        statArbitrageLabel,
         statArbitrage,
       ]),
     ]),
@@ -136,32 +147,50 @@ export async function initMarketListingPage(
 
   anchor.parentElement.insertBefore(bar, anchor);
 
-  // Fetch multi-market pricing summary
-  void bgGetPrices(currency, [{ appId, marketHashName }], {
-    fetchLiveSteam: true,
-    fetchCsfloat: Boolean(settings.csfloatApiKey),
-  }).then((map) => {
-    const data = map[`${appId}:${marketHashName}`];
-    if (!data) return;
+  const loadMarketComparison = () => {
+    currency = resolveCurrency();
+    const useCsfloat = activeSettings.priceSource === 'csfloat' && appId === 730;
+    statCompareLabel.textContent = useCsfloat ? t('detailCsfloatLowest') : t('detailSkinportMin');
+    statArbitrageLabel.textContent = useCsfloat ? t('marketArbitrageCsfloat') : t('marketArbitrage');
+    statCompare.textContent = '—';
+    statArbitrage.textContent = '—';
+    statArbitrage.className = 'sihz-stat-value';
 
-    statSteamLowest.textContent = formatCurrency(data.steamLowest, currency, lang);
-    if (data.steamLowest !== null) {
-      const bd = calculateSellerReceivesFromBuyerPays(
-        toMinorUnits(data.steamLowest, currency),
-        settings.publisherFeePercent / 100,
-        settings.steamFeePercent / 100,
-      );
-      const net = fromMinorUnits(bd.sellerReceives, currency);
-      statSteamNet.textContent = formatCurrency(net, currency, lang);
+    void bgGetPrices(currency, [{ appId, marketHashName }], {
+      fetchLivePrimary: true,
+      fetchLiveSteam: true,
+      fetchCsfloat: Boolean(activeSettings.csfloatApiKey.trim()) && appId === 730,
+    }).then((map) => {
+      const data = map[`${appId}:${marketHashName}`];
+      if (!data) return;
 
-      if (data.skinportMin !== null && net > 0) {
-        const diffPct = ((data.skinportMin - net) / net) * 100;
-        const sign = diffPct >= 0 ? '+' : '';
-        statArbitrage.textContent = `${sign}${diffPct.toFixed(1)}%`;
-        statArbitrage.className = `sihz-stat-value ${diffPct < 0 ? 'is-green' : 'is-red'}`;
+      statSteamLowest.textContent = formatCurrency(data.steamLowest, currency, lang);
+      const comparePrice = useCsfloat ? data.csfloatLowest : data.skinportMin;
+      statCompare.textContent = formatCurrency(comparePrice, currency, lang);
+
+      if (data.steamLowest !== null) {
+        const bd = calculateSellerReceivesFromBuyerPays(
+          toMinorUnits(data.steamLowest, currency),
+          activeSettings.publisherFeePercent / 100,
+          activeSettings.steamFeePercent / 100,
+        );
+        const net = fromMinorUnits(bd.sellerReceives, currency);
+        statSteamNet.textContent = formatCurrency(net, currency, lang);
+
+        if (comparePrice !== null && net > 0) {
+          const diffPct = ((comparePrice - net) / net) * 100;
+          const sign = diffPct >= 0 ? '+' : '';
+          statArbitrage.textContent = `${sign}${diffPct.toFixed(1)}%`;
+          statArbitrage.className = `sihz-stat-value ${diffPct < 0 ? 'is-green' : 'is-red'}`;
+        }
       }
-    }
-    statSkinport.textContent = formatCurrency(data.skinportMin, currency, lang);
+    });
+  };
+
+  loadMarketComparison();
+  onSettingsChanged((next) => {
+    activeSettings = next;
+    loadMarketComparison();
   });
 
   const listingFloatValues = new Map<string, number>();

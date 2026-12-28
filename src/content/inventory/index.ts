@@ -71,6 +71,7 @@ async function initInventory(): Promise<void> {
   let filterStickers = false;
   let lastSelectedAssetId: string | null = null;
   let pricingBusy = false;
+  let pricingGeneration = 0;
 
   const isOwnInventory =
     Boolean(pageCtx.steamId) &&
@@ -165,13 +166,15 @@ async function initInventory(): Promise<void> {
 
   statSourceVal.textContent = sourceLabel();
 
+  const currencyPill = el('span', { className: 'sihz-pill', text: currency });
+
   toolbar.append(
     el('div', { className: 'sihz-panel-header' }, [
       el('div', { className: 'sihz-brand' }, [
         el('span', { className: 'sihz-brand-dot' }),
         document.createTextNode(`${t('appName')} — ${t('invTotalValue')}`),
       ]),
-      el('span', { className: 'sihz-pill', text: currency }),
+      currencyPill,
     ]),
     el('div', { className: 'sihz-stats-grid' }, [
       el('div', { className: 'sihz-stat-card' }, [
@@ -371,11 +374,12 @@ async function initInventory(): Promise<void> {
   }
 
   async function syncAndPriceInventory(loadAll: boolean): Promise<void> {
-    if (pricingBusy) return;
+    if (pricingBusy && !loadAll) return;
+    const myGen = ++pricingGeneration;
     pricingBusy = true;
     loadAllBtn.disabled = true;
     progressBar.style.display = 'block';
-    progressFill.style.width = '20%';
+    progressFill.style.width = '15%';
     statusLine.textContent = loadAll ? t('invLoadingAll') : t('invPricing');
 
     try {
@@ -384,10 +388,8 @@ async function initInventory(): Promise<void> {
         undefined,
         60_000,
       );
+      if (myGen !== pricingGeneration) return;
       if (!state.ready || state.items.length === 0) {
-        pricingBusy = false;
-        loadAllBtn.disabled = false;
-        progressBar.style.display = 'none';
         return;
       }
 
@@ -403,13 +405,14 @@ async function initInventory(): Promise<void> {
         itemsByAssetId.set(item.assetid, item);
       }
 
-      progressFill.style.width = '50%';
+      progressFill.style.width = '35%';
       statusLine.textContent = t('invPricing');
 
-      // Bulk price lookup using Skinport + cached Steam first (fast!)
+      // Pass 1 (instant): load Skinport bulk + cached Steam/CSFloat prices.
       const uniqueNames = Array.from(new Set(state.items.map((i) => i.market_hash_name).filter(Boolean)));
       const queryItems = uniqueNames.map((n) => ({ appId: state.appId, marketHashName: n }));
-      const bulkPrices = await bgGetPrices(currency, queryItems, { fetchLiveSteam: false });
+      const bulkPrices = await bgGetPrices(currency, queryItems, { fetchLivePrimary: false });
+      if (myGen !== pricingGeneration) return;
       for (const [k, v] of Object.entries(bulkPrices)) {
         priceMap.set(k, v);
       }
@@ -417,15 +420,95 @@ async function initInventory(): Promise<void> {
       progressFill.style.width = '100%';
       decorateAllVisibleTiles();
       updateTotals();
+
+      // Pass 2 (progressive live fetch when user selected Steam or CSFloat as primary source).
+      const activeSource = settings.priceSource;
+      if (activeSource === 'csfloat' && !settings.csfloatApiKey.trim()) {
+        showToast(t('invCsfloatKeyMissing'), 'warn', 5000);
+        statusLine.textContent = t('invCsfloatKeyMissing');
+        return;
+      }
+
+      if (activeSource === 'steam' || activeSource === 'csfloat') {
+        const marketableByName = new Map<string, boolean>();
+        for (const item of state.items) {
+          if (item.market_hash_name && item.marketable) {
+            marketableByName.set(item.market_hash_name, true);
+          }
+        }
+
+        // Prioritize items visible on the active inventory page first.
+        const visibleOrder: string[] = [];
+        const visibleSet = new Set<string>();
+        document
+          .querySelectorAll<HTMLElement>('.inventory_page:not([style*="display: none"]) .itemHolder .item')
+          .forEach((node) => {
+            const aid = parseAssetIdFromElement(node);
+            const item = aid ? itemsByAssetId.get(aid) : undefined;
+            if (item?.market_hash_name && !visibleSet.has(item.market_hash_name)) {
+              visibleSet.add(item.market_hash_name);
+              visibleOrder.push(item.market_hash_name);
+            }
+          });
+
+        const orderedNames = [
+          ...visibleOrder,
+          ...uniqueNames.filter((n) => !visibleSet.has(n)),
+        ];
+
+        const needsLive = orderedNames.filter((name) => {
+          if (!marketableByName.get(name)) return false;
+          const entry = priceMap.get(priceKey(state.appId, name));
+          if (activeSource === 'steam') return !entry || entry.steamLowest === null;
+          if (activeSource === 'csfloat') {
+            return state.appId === 730 && (!entry || entry.csfloatLowest === null);
+          }
+          return false;
+        });
+
+        if (needsLive.length > 0) {
+          const chunkSize = activeSource === 'csfloat' ? 6 : 4;
+          const srcLabel = sourceLabel();
+          let done = 0;
+
+          for (let i = 0; i < needsLive.length; i += chunkSize) {
+            if (myGen !== pricingGeneration) return;
+            const chunk = needsLive.slice(i, i + chunkSize).map((name) => ({
+              appId: state.appId,
+              marketHashName: name,
+            }));
+            statusLine.textContent = t('invPricingProgress', {
+              done,
+              total: needsLive.length,
+              source: srcLabel,
+            });
+            progressFill.style.width = `${Math.round((done / needsLive.length) * 100)}%`;
+
+            const livePrices = await bgGetPrices(currency, chunk, { fetchLivePrimary: true });
+            if (myGen !== pricingGeneration) return;
+            for (const [k, v] of Object.entries(livePrices)) {
+              priceMap.set(k, v);
+            }
+            done += chunk.length;
+            decorateAllVisibleTiles();
+            updateTotals();
+          }
+        }
+      }
     } catch (err) {
       console.warn('[SIH Zen] Inventory sync failed:', err);
     } finally {
-      pricingBusy = false;
-      loadAllBtn.disabled = false;
-      window.setTimeout(() => {
-        progressBar.style.display = 'none';
-        progressFill.style.width = '0%';
-      }, 400);
+      if (myGen === pricingGeneration) {
+        pricingBusy = false;
+        loadAllBtn.disabled = false;
+        window.setTimeout(() => {
+          if (myGen === pricingGeneration) {
+            progressBar.style.display = 'none';
+            progressFill.style.width = '0%';
+          }
+        }, 400);
+        updateTotals();
+      }
     }
   }
 
@@ -567,6 +650,8 @@ async function initInventory(): Promise<void> {
     }
 
     if (target.closest('.games_list_tab')) {
+      pricingGeneration += 1;
+      pricingBusy = false;
       window.setTimeout(() => void syncAndPriceInventory(false), 350);
     }
     if (target.closest('#pagebtn_next, #pagebtn_previous')) {
@@ -587,11 +672,28 @@ async function initInventory(): Promise<void> {
   observer.observe(mountTarget, { childList: true, subtree: true });
 
   onSettingsChanged((next) => {
+    const prevCurrency = currency;
+    const prevSource = settings.priceSource;
+    const prevCsfloatKey = settings.csfloatApiKey;
     settings = next;
     currency = resolveCurrency();
+    currencyPill.textContent = currency;
     setActiveLanguage(resolveLanguage(next.language, webext.i18n.getUILanguage()));
     statSourceVal.textContent = sourceLabel();
-    decorateAllVisibleTiles();
+
+    if (
+      prevCurrency !== currency ||
+      prevSource !== settings.priceSource ||
+      prevCsfloatKey !== settings.csfloatApiKey
+    ) {
+      pricingGeneration += 1;
+      pricingBusy = false;
+      priceMap.clear();
+      void syncAndPriceInventory(false);
+      refreshActiveDetailPanel();
+    } else {
+      decorateAllVisibleTiles();
+    }
   });
 
   if (settings.autoLoadPrices) {

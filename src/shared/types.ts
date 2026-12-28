@@ -148,6 +148,8 @@ export interface ItemPriceData {
   skinportQty: number | null;
   skinportUrl?: string;
   csfloatLowest: number | null;
+  csfloatLowestUsd?: number | null;
+  csfloatListingId?: string | null;
   updatedAt: number;
 }
 
@@ -180,6 +182,7 @@ export interface CacheStats {
   steamEntries: number;
   skinportApps: string[];
   floatEntries: number;
+  csfloatEntries?: number;
   approxBytes: number;
 }
 
@@ -200,6 +203,7 @@ export type RuntimeMessage =
       type: 'GET_PRICES';
       currency: ResolvedCurrencyCode;
       items: PriceQueryItem[];
+      fetchLivePrimary?: boolean;
       fetchLiveSteam?: boolean;
       fetchCsfloat?: boolean;
     }

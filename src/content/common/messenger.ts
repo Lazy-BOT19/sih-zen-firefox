@@ -25,12 +25,13 @@ export function bgUpdateSettings(patch: Partial<ExtensionSettings>): Promise<Ext
 export function bgGetPrices(
   currency: ResolvedCurrencyCode,
   items: PriceQueryItem[],
-  options: { fetchLiveSteam?: boolean; fetchCsfloat?: boolean } = {},
+  options: { fetchLivePrimary?: boolean; fetchLiveSteam?: boolean; fetchCsfloat?: boolean } = {},
 ): Promise<Record<string, ItemPriceData>> {
   return sendBg<Record<string, ItemPriceData>>({
     type: 'GET_PRICES',
     currency,
     items,
+    fetchLivePrimary: options.fetchLivePrimary,
     fetchLiveSteam: options.fetchLiveSteam,
     fetchCsfloat: options.fetchCsfloat,
   });

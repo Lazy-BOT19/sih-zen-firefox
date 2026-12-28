@@ -1,6 +1,7 @@
 import { extractWearTier } from '../../shared/cs2-parser';
 import { formatCurrency, resolveSteamCurrencyCode } from '../../shared/currency';
 import { getActiveLanguage, resolveLanguage, setActiveLanguage, t } from '../../shared/i18n';
+import { onSettingsChanged } from '../../shared/storage';
 import type {
   ItemPriceData,
   PageContextData,
@@ -22,7 +23,7 @@ interface TradeOfferBridgeState {
 }
 
 async function initTradeOffer(): Promise<void> {
-  const settings = await bgGetSettings();
+  let settings = await bgGetSettings();
   if (!settings.enableTradeEvaluator) return;
 
   setActiveLanguage(resolveLanguage(settings.language, webext.i18n.getUILanguage()));
@@ -34,10 +35,11 @@ async function initTradeOffer(): Promise<void> {
     return;
   }
 
-  const currency: ResolvedCurrencyCode =
+  const resolveCurrency = (): ResolvedCurrencyCode =>
     settings.currency !== 'AUTO'
       ? settings.currency
       : resolveSteamCurrencyCode(pageCtx.walletCurrencyId, 'EUR');
+  let currency: ResolvedCurrencyCode = resolveCurrency();
   const lang = getActiveLanguage();
 
   const mountTarget = document.querySelector('.trade_area') ?? document.getElementById('mainContents');
@@ -67,13 +69,15 @@ async function initTradeOffer(): Promise<void> {
     text: t('refresh'),
   });
 
+  const currencyPill = el('span', { className: 'sihz-pill', text: currency });
+
   const panel = el('div', { id: 'sihz-trade-panel', className: 'sihz-panel' }, [
     el('div', { className: 'sihz-panel-header' }, [
       el('div', { className: 'sihz-brand' }, [
         el('span', { className: 'sihz-brand-dot' }),
         document.createTextNode(t('tradeEvalTitle')),
       ]),
-      el('span', { className: 'sihz-pill', text: currency }),
+      currencyPill,
     ]),
     el('div', { className: 'sihz-stats-grid' }, [
       el('div', { className: 'sihz-stat-card' }, [
@@ -121,8 +125,39 @@ async function initTradeOffer(): Promise<void> {
     }
 
     if (uniqueQueries.size > 0) {
-      const fresh = await bgGetPrices(currency, Array.from(uniqueQueries.values()), { fetchLiveSteam: false });
+      const fresh = await bgGetPrices(currency, Array.from(uniqueQueries.values()), {
+        fetchLivePrimary: false,
+      });
       for (const [k, v] of Object.entries(fresh)) priceMap.set(k, v);
+    }
+
+    // Actively fetch missing primary prices for items placed inside the trade slots.
+    const activeSlotQueries = new Map<string, { appId: number; marketHashName: string }>();
+    const collectActiveSlotMissing = (selector: string, assetMap: Record<string, SteamInventoryItem>) => {
+      document.querySelectorAll<HTMLElement>(`${selector} .item`).forEach((node) => {
+        const key = node.id.replace(/^item/, '');
+        const item = assetMap[key];
+        if (!item?.market_hash_name) return;
+        const pk = `${item.appid}:${item.market_hash_name}`;
+        const existing = priceMap.get(pk);
+        const missingSelected =
+          (settings.priceSource === 'steam' && (!existing || existing.steamLowest === null)) ||
+          (settings.priceSource === 'csfloat' &&
+            Boolean(settings.csfloatApiKey.trim()) &&
+            item.appid === 730 &&
+            (!existing || existing.csfloatLowest === null));
+        if (missingSelected) {
+          activeSlotQueries.set(pk, { appId: item.appid, marketHashName: item.market_hash_name });
+        }
+      });
+    };
+    collectActiveSlotMissing('#your_slots', state.youAssets);
+    collectActiveSlotMissing('#their_slots', state.themAssets);
+    if (activeSlotQueries.size > 0) {
+      const liveFresh = await bgGetPrices(currency, Array.from(activeSlotQueries.values()), {
+        fetchLivePrimary: true,
+      });
+      for (const [k, v] of Object.entries(liveFresh)) priceMap.set(k, v);
     }
 
     const computeSide = (slotSelector: string, assetMap: Record<string, SteamInventoryItem>) => {
@@ -261,6 +296,19 @@ async function initTradeOffer(): Promise<void> {
   if (yourSlots) observer.observe(yourSlots, { childList: true, subtree: true });
   if (theirSlots) observer.observe(theirSlots, { childList: true, subtree: true });
   if (invRoot) observer.observe(invRoot, { childList: true, subtree: true });
+
+  onSettingsChanged((next) => {
+    const prevCurrency = currency;
+    const prevSource = settings.priceSource;
+    const prevKey = settings.csfloatApiKey;
+    settings = next;
+    currency = resolveCurrency();
+    currencyPill.textContent = currency;
+    if (prevCurrency !== currency || prevSource !== settings.priceSource || prevKey !== settings.csfloatApiKey) {
+      priceMap.clear();
+      void evaluateAndDecorate();
+    }
+  });
 
   window.setTimeout(() => void evaluateAndDecorate(), 500);
 }

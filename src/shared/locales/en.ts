@@ -62,6 +62,9 @@ export const en = {
   invUnpriced: 'Unpriced',
   invNoMarketableSelected: 'No marketable items selected.',
   invPricedSummary: 'Priced {priced}/{total} items.',
+  invPricingProgress: 'Pricing {done}/{total} ({source})...',
+  invCsfloatKeyMissing: 'Add a CSFloat API key in Settings to fetch CSFloat prices.',
+  invRateLimitedPause: 'Rate limit reached on {source}, pausing briefly...',
   invCacheFallback: 'Using cached prices',
 
   // Item detail panel
@@ -88,7 +91,7 @@ export const en = {
   detailStickersTotal: 'Total Sticker Value',
   detailOpenSteam: 'Steam Market',
   detailOpenSkinport: 'Skinport',
-  detailOpenCsfloat: 'CSFloat DB',
+  detailOpenCsfloat: 'CSFloat',
   detailFloatRateLimited: 'Float API rate limited. Configure a custom inspect server in Settings for faster lookups.',
   detailFloatServerRequired: 'Public float lookup unavailable. Add your self-hosted csfloat/inspect URL in Settings.',
   detailFloatError: 'Could not retrieve float value.',
@@ -128,6 +131,7 @@ export const en = {
   // Market pages
   marketCompTitle: 'SIH Zen — Market Overview',
   marketArbitrage: 'Skinport vs Steam Net',
+  marketArbitrageCsfloat: 'CSFloat vs Steam Net',
   marketPerPage: 'Per page',
   marketSortBy: 'Sort',
   marketSortDefault: 'Default',

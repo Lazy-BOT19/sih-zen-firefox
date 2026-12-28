@@ -2,7 +2,7 @@ import {
   extractInspectLink,
   extractWearTier,
   formatFloatValue,
-  getCsfloatDbUrl,
+  getCsfloatMarketUrl,
   getSkinportItemUrl,
   getSteamMarketUrl,
   getWearTierFromFloat,
@@ -56,10 +56,17 @@ export function decorateInventoryTile(
 
   const priceData = ctx.priceMap.get(priceKey(item.appid, item.market_hash_name));
   if (priceData && priceData.primaryPrice !== null) {
+    const sourceTitle =
+      priceData.primarySource === 'csfloat'
+        ? t('sourceCsfloat')
+        : priceData.primarySource === 'steam'
+          ? t('sourceSteam')
+          : 'Skinport';
     tile.appendChild(
       el('div', {
         className: 'sihz-tile-price',
         text: formatCurrency(priceData.primaryPrice, ctx.currency, getActiveLanguage()),
+        title: sourceTitle,
       }),
     );
   }
@@ -181,13 +188,22 @@ export async function renderDetailPanel(
       : ctx.settings.publisherFeePercent / 100;
   const steamFee = ctx.settings.steamFeePercent / 100;
 
-  // Fetch live Steam overview lazily when selecting an item without Steam data
-  if (!priceData || (priceData.steamLowest === null && item.marketable)) {
+  // Fetch missing live data for Steam Market and/or CSFloat when selecting an item.
+  const hasCsfloatKey = Boolean(ctx.settings.csfloatApiKey.trim());
+  const needsSteamLive = item.marketable && (!priceData || priceData.steamLowest === null);
+  const needsCsfloatLive =
+    item.appid === 730 && hasCsfloatKey && (!priceData || priceData.csfloatLowest === null);
+
+  if (needsSteamLive || needsCsfloatLive) {
     try {
       const fresh = await bgGetPrices(
         ctx.currency,
         [{ appId: item.appid, marketHashName: item.market_hash_name }],
-        { fetchLiveSteam: item.marketable, fetchCsfloat: Boolean(ctx.settings.csfloatApiKey) },
+        {
+          fetchLivePrimary: true,
+          fetchLiveSteam: needsSteamLive,
+          fetchCsfloat: needsCsfloatLive,
+        },
       );
       if (fresh[key]) {
         priceData = fresh[key];
@@ -240,11 +256,18 @@ export async function renderDetailPanel(
     );
   }
   if (priceData?.csfloatLowest !== null && priceData?.csfloatLowest !== undefined) {
+    const converted = formatCurrency(priceData.csfloatLowest, ctx.currency, lang);
+    const usdSuffix =
+      ctx.currency !== 'USD' &&
+      priceData.csfloatLowestUsd !== null &&
+      priceData.csfloatLowestUsd !== undefined
+        ? ` (${formatCurrency(priceData.csfloatLowestUsd, 'USD', lang)})`
+        : '';
     kvRows.push(
       el('span', { className: 'sihz-kv-label', text: t('detailCsfloatLowest') }),
       el('span', {
         className: 'sihz-kv-val',
-        text: formatCurrency(priceData.csfloatLowest, 'USD', lang),
+        text: `${converted}${usdSuffix}`,
       }),
     );
   }
@@ -273,7 +296,7 @@ export async function renderDetailPanel(
     item.appid === 730
       ? el('a', {
           className: 'sihz-btn',
-          href: getCsfloatDbUrl(item.market_hash_name),
+          href: getCsfloatMarketUrl(item.market_hash_name),
           target: '_blank',
           rel: 'noopener noreferrer',
           text: t('detailOpenCsfloat'),

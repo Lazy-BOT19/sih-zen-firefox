@@ -29,6 +29,7 @@ async function handleMessage(msg: RuntimeMessage): Promise<unknown> {
   switch (msg.type) {
     case 'GET_PRICES':
       return getPricesBatch(msg.currency, msg.items, {
+        fetchLivePrimary: msg.fetchLivePrimary,
         fetchLiveSteam: msg.fetchLiveSteam,
         fetchCsfloat: msg.fetchCsfloat,
       });

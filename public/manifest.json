@@ -44,7 +44,8 @@
     "https://api.skinport.com/*",
     "https://api.csfloat.com/*",
     "https://csfloat.com/*",
-    "https://api.pricempire.com/*"
+    "https://api.pricempire.com/*",
+    "https://api.frankfurter.app/*"
   ],
   "content_scripts": [
     {
