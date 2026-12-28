@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "SIH Zen — Steam Inventory Helper",
+    "description": "Extension display name"
+  },
+  "extDescription": {
+    "message": "Privacy-first Steam inventory valuation, item stacking, bulk selling, CS2 float & sticker lookup, market comparison, and trade offer evaluator for Zen Browser & Firefox.",
+    "description": "Extension description"
+  },
+  "actionTitle": {
+    "message": "SIH Zen — Open Controls",
+    "description": "Toolbar icon tooltip"
+  }
+}

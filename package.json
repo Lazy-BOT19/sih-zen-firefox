@@ -1,0 +1,22 @@
+{
+  "name": "sih-zen-firefox",
+  "version": "1.0.0",
+  "description": "Privacy-first Steam Inventory Helper extension for Zen Browser and Firefox (EN/FR)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs --package",
+    "icons": "node scripts/generate-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint:ext": "web-ext lint --source-dir dist"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "web-ext": "^8.3.0"
+  }
+}
