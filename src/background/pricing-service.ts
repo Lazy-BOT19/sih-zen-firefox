@@ -239,7 +239,9 @@ export async function getPricesBatch(
   for (const [appId, nameSet] of byApp.entries()) {
     const names = Array.from(nameSet);
     const [skinportMap, cachedSteam] = await Promise.all([
-      SKINPORT_SUPPORTED_APPS.has(appId) ? getSkinportBulkMap(appId, currency) : Promise.resolve({}),
+      SKINPORT_SUPPORTED_APPS.has(appId)
+        ? getSkinportBulkMap(appId, currency)
+        : Promise.resolve<Record<string, SkinportItemEntry>>({}),
       getCachedSteamPrices(appId, currency, names, ttlMs),
     ]);
 
