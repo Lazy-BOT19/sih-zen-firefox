@@ -1,0 +1,174 @@
+import { DEFAULT_SETTINGS, FLOAT_CACHE_TTL_MS, SKINPORT_CACHE_TTL_MS } from './constants';
+import type {
+  CacheStats,
+  ExtensionSettings,
+  FloatInspectData,
+  ResolvedCurrencyCode,
+  SkinportItemEntry,
+} from './types';
+import { webext } from './webext';
+
+const SETTINGS_KEY = 'sihz_settings';
+const STEAM_PRICE_PREFIX = 'sihz_sp:';
+const SKINPORT_PREFIX = 'sihz_skinport:';
+const FLOAT_PREFIX = 'sihz_float:';
+
+export interface CachedSteamPrice {
+  lowest: number | null;
+  median: number | null;
+  volume: number | null;
+  updatedAt: number;
+}
+
+interface CachedSkinportFeed {
+  updatedAt: number;
+  items: Record<string, SkinportItemEntry>;
+}
+
+export async function getSettings(): Promise<ExtensionSettings> {
+  const raw = await webext.storage.local.get(SETTINGS_KEY);
+  const stored = (raw[SETTINGS_KEY] ?? {}) as Partial<ExtensionSettings>;
+  return { ...DEFAULT_SETTINGS, ...stored };
+}
+
+export async function saveSettings(
+  patch: Partial<ExtensionSettings>,
+): Promise<ExtensionSettings> {
+  const current = await getSettings();
+  const next: ExtensionSettings = { ...current, ...patch };
+  await webext.storage.local.set({ [SETTINGS_KEY]: next });
+  return next;
+}
+
+export async function resetSettings(): Promise<ExtensionSettings> {
+  await webext.storage.local.set({ [SETTINGS_KEY]: { ...DEFAULT_SETTINGS } });
+  return { ...DEFAULT_SETTINGS };
+}
+
+export function onSettingsChanged(
+  callback: (settings: ExtensionSettings) => void,
+): void {
+  webext.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local' || !changes[SETTINGS_KEY]) return;
+    const next = (changes[SETTINGS_KEY].newValue ?? {}) as Partial<ExtensionSettings>;
+    callback({ ...DEFAULT_SETTINGS, ...next });
+  });
+}
+
+function makeSteamKey(appId: number, currency: ResolvedCurrencyCode, marketHashName: string): string {
+  return `${STEAM_PRICE_PREFIX}${appId}:${currency}:${marketHashName}`;
+}
+
+export async function getCachedSteamPrices(
+  appId: number,
+  currency: ResolvedCurrencyCode,
+  names: string[],
+  ttlMs: number,
+): Promise<Map<string, CachedSteamPrice>> {
+  const result = new Map<string, CachedSteamPrice>();
+  if (names.length === 0) return result;
+
+  const keys = names.map((n) => makeSteamKey(appId, currency, n));
+  const raw = await webext.storage.local.get(keys);
+  const now = Date.now();
+
+  for (let i = 0; i < names.length; i++) {
+    const entry = raw[keys[i]] as CachedSteamPrice | undefined;
+    if (entry && now - entry.updatedAt <= ttlMs) {
+      result.set(names[i], entry);
+    }
+  }
+  return result;
+}
+
+export async function setCachedSteamPrice(
+  appId: number,
+  currency: ResolvedCurrencyCode,
+  marketHashName: string,
+  entry: CachedSteamPrice,
+): Promise<void> {
+  await webext.storage.local.set({
+    [makeSteamKey(appId, currency, marketHashName)]: entry,
+  });
+}
+
+function makeSkinportKey(appId: number, currency: ResolvedCurrencyCode): string {
+  return `${SKINPORT_PREFIX}${appId}:${currency}`;
+}
+
+export async function getSkinportCache(
+  appId: number,
+  currency: ResolvedCurrencyCode,
+  ignoreTtl = false,
+): Promise<Record<string, SkinportItemEntry> | null> {
+  const key = makeSkinportKey(appId, currency);
+  const raw = await webext.storage.local.get(key);
+  const feed = raw[key] as CachedSkinportFeed | undefined;
+  if (!feed) return null;
+  if (!ignoreTtl && Date.now() - feed.updatedAt > SKINPORT_CACHE_TTL_MS) {
+    return null;
+  }
+  return feed.items;
+}
+
+export async function setSkinportCache(
+  appId: number,
+  currency: ResolvedCurrencyCode,
+  items: Record<string, SkinportItemEntry>,
+): Promise<void> {
+  const feed: CachedSkinportFeed = {
+    updatedAt: Date.now(),
+    items,
+  };
+  await webext.storage.local.set({
+    [makeSkinportKey(appId, currency)]: feed,
+  });
+}
+
+export async function getCachedFloat(inspectLink: string): Promise<FloatInspectData | null> {
+  const key = `${FLOAT_PREFIX}${inspectLink}`;
+  const raw = await webext.storage.local.get(key);
+  const entry = raw[key] as FloatInspectData | undefined;
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > FLOAT_CACHE_TTL_MS) {
+    return null;
+  }
+  return entry;
+}
+
+export async function setCachedFloat(data: FloatInspectData): Promise<void> {
+  await webext.storage.local.set({
+    [`${FLOAT_PREFIX}${data.inspectLink}`]: data,
+  });
+}
+
+export async function getCacheStats(): Promise<CacheStats> {
+  const all = await webext.storage.local.get(null);
+  let steamEntries = 0;
+  let floatEntries = 0;
+  const skinportApps: string[] = [];
+  let approxBytes = 0;
+
+  for (const [k, v] of Object.entries(all)) {
+    if (k === SETTINGS_KEY) continue;
+    approxBytes += k.length + JSON.stringify(v).length;
+    if (k.startsWith(STEAM_PRICE_PREFIX)) steamEntries += 1;
+    else if (k.startsWith(FLOAT_PREFIX)) floatEntries += 1;
+    else if (k.startsWith(SKINPORT_PREFIX)) skinportApps.push(k.replace(SKINPORT_PREFIX, ''));
+  }
+
+  return { steamEntries, skinportApps, floatEntries, approxBytes };
+}
+
+export async function clearAllCaches(): Promise<void> {
+  const all = await webext.storage.local.get(null);
+  const keysToRemove = Object.keys(all).filter(
+    (k) =>
+      k.startsWith(STEAM_PRICE_PREFIX) ||
+      k.startsWith(SKINPORT_PREFIX) ||
+      k.startsWith(FLOAT_PREFIX),
+  );
+  if (keysToRemove.length > 0) {
+    await webext.storage.local.remove(keysToRemove);
+  }
+}
