@@ -12,6 +12,7 @@ interface SteamWindow extends Window {
   g_sessionID?: string;
   g_steamID?: string;
   g_strCountryCode?: string;
+  g_bViewingOwnProfile?: boolean;
   g_rgWalletInfo?: {
     wallet_currency?: number;
     wallet_balance?: number;
@@ -180,6 +181,8 @@ if (!w.__SIH_ZEN_BRIDGE_INSTALLED__) {
       profileSteamId: w.g_rgProfileData?.steamid ?? null,
       profilePersonaName: w.g_rgProfileData?.personaname ?? null,
       countryCode: w.g_strCountryCode ?? null,
+      viewingOwnProfile: Boolean(w.g_bViewingOwnProfile),
+      inventoryOwnerSteamId: w.g_ActiveInventory?.m_owner?.strSteamId ?? w.UserYou?.strSteamId ?? null,
     };
   }
 

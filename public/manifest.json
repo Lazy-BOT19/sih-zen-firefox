@@ -1,5 +1,5 @@
 {
-  "manifest_version": 3,
+  "manifest_version": 2,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
   "version": "1.0.0",
@@ -17,7 +17,7 @@
     "96": "icons/icon-96.png",
     "128": "icons/icon-128.png"
   },
-  "action": {
+  "browser_action": {
     "default_title": "__MSG_actionTitle__",
     "default_popup": "popup/popup.html",
     "default_icon": {
@@ -31,14 +31,13 @@
     "open_in_tab": true
   },
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["background.js"],
+    "persistent": false
   },
   "permissions": [
     "storage",
     "alarms",
-    "notifications"
-  ],
-  "host_permissions": [
+    "notifications",
     "https://steamcommunity.com/*",
     "https://store.steampowered.com/*",
     "https://api.skinport.com/*",
@@ -95,9 +94,6 @@
     }
   ],
   "web_accessible_resources": [
-    {
-      "resources": ["page-bridge.js"],
-      "matches": ["https://steamcommunity.com/*"]
-    }
+    "page-bridge.js"
   ]
 }

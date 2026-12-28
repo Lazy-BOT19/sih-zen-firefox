@@ -271,6 +271,8 @@ export interface PageContextData {
   profileSteamId: string | null;
   profilePersonaName: string | null;
   countryCode: string | null;
+  viewingOwnProfile?: boolean;
+  inventoryOwnerSteamId?: string | null;
 }
 
 export interface SellItemResponse {

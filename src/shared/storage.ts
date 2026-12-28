@@ -39,17 +39,126 @@ interface CachedSkinportFeed {
   items: Record<string, SkinportItemEntry>;
 }
 
+const VALID_CURRENCIES = new Set([
+  'AUTO',
+  'EUR',
+  'USD',
+  'GBP',
+  'CHF',
+  'CAD',
+  'AUD',
+  'PLN',
+  'BRL',
+  'RUB',
+  'TRY',
+  'CNY',
+  'JPY',
+  'NOK',
+  'SEK',
+  'DKK',
+  'CZK',
+]);
+
+const VALID_PRICE_SOURCES = new Set(['skinport', 'steam', 'csfloat']);
+const VALID_LANGUAGES = new Set(['auto', 'en', 'fr']);
+const VALID_QUICK_SELL_MODES = new Set(['undercut_cent', 'exact', 'percent']);
+
+/**
+ * Heals any corrupted settings (for example, legacy display labels stored from `<option>` elements).
+ */
+export function sanitizeSettings(raw: Partial<ExtensionSettings>): {
+  settings: ExtensionSettings;
+  changed: boolean;
+} {
+  const settings: ExtensionSettings = { ...DEFAULT_SETTINGS, ...raw };
+  let changed = false;
+
+  // Currency
+  if (typeof settings.currency !== 'string' || !VALID_CURRENCIES.has(settings.currency)) {
+    const rawCur = String(settings.currency ?? '');
+    const codeMatch = rawCur.match(/^([A-Z]{3})\b/);
+    if (codeMatch && VALID_CURRENCIES.has(codeMatch[1])) {
+      settings.currency = codeMatch[1] as ExtensionSettings['currency'];
+    } else if (/auto|portefeuille|wallet/i.test(rawCur)) {
+      settings.currency = 'AUTO';
+    } else {
+      settings.currency = DEFAULT_SETTINGS.currency;
+    }
+    changed = true;
+  }
+
+  // Price source
+  if (typeof settings.priceSource !== 'string' || !VALID_PRICE_SOURCES.has(settings.priceSource)) {
+    const rawSrc = String(settings.priceSource ?? '');
+    if (/csfloat/i.test(rawSrc)) {
+      settings.priceSource = 'csfloat';
+    } else if (/skinport/i.test(rawSrc)) {
+      settings.priceSource = 'skinport';
+    } else if (/steam|marché|marche/i.test(rawSrc)) {
+      settings.priceSource = 'steam';
+    } else {
+      settings.priceSource = DEFAULT_SETTINGS.priceSource;
+    }
+    changed = true;
+  }
+
+  // Language
+  if (typeof settings.language !== 'string' || !VALID_LANGUAGES.has(settings.language)) {
+    const rawLang = String(settings.language ?? '');
+    if (/fr/i.test(rawLang)) {
+      settings.language = 'fr';
+    } else if (/en/i.test(rawLang)) {
+      settings.language = 'en';
+    } else {
+      settings.language = DEFAULT_SETTINGS.language;
+    }
+    changed = true;
+  }
+
+  // Quick-sell mode
+  if (
+    typeof settings.quickSellMode !== 'string' ||
+    !VALID_QUICK_SELL_MODES.has(settings.quickSellMode)
+  ) {
+    const rawMode = String(settings.quickSellMode ?? '');
+    if (/percent|pourcentage/i.test(rawMode)) {
+      settings.quickSellMode = 'percent';
+    } else if (/exact/i.test(rawMode)) {
+      settings.quickSellMode = 'exact';
+    } else {
+      settings.quickSellMode = DEFAULT_SETTINGS.quickSellMode;
+    }
+    changed = true;
+  }
+
+  // Default AppID
+  if (typeof settings.defaultAppId !== 'number' || !Number.isFinite(settings.defaultAppId)) {
+    const rawApp = String(settings.defaultAppId ?? '');
+    const parenDigits = rawApp.match(/\((\d+)\)/) ?? rawApp.match(/(\d{2,})/);
+    settings.defaultAppId = parenDigits
+      ? Number.parseInt(parenDigits[1], 10)
+      : DEFAULT_SETTINGS.defaultAppId;
+    changed = true;
+  }
+
+  return { settings, changed };
+}
+
 export async function getSettings(): Promise<ExtensionSettings> {
   const raw = await webext.storage.local.get(SETTINGS_KEY);
   const stored = (raw[SETTINGS_KEY] ?? {}) as Partial<ExtensionSettings>;
-  return { ...DEFAULT_SETTINGS, ...stored };
+  const { settings, changed } = sanitizeSettings(stored);
+  if (changed && Object.keys(stored).length > 0) {
+    await webext.storage.local.set({ [SETTINGS_KEY]: settings });
+  }
+  return settings;
 }
 
 export async function saveSettings(
   patch: Partial<ExtensionSettings>,
 ): Promise<ExtensionSettings> {
   const current = await getSettings();
-  const next: ExtensionSettings = { ...current, ...patch };
+  const { settings: next } = sanitizeSettings({ ...current, ...patch });
   await webext.storage.local.set({ [SETTINGS_KEY]: next });
   return next;
 }
@@ -64,8 +173,9 @@ export function onSettingsChanged(
 ): void {
   webext.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local' || !changes[SETTINGS_KEY]) return;
-    const next = (changes[SETTINGS_KEY].newValue ?? {}) as Partial<ExtensionSettings>;
-    callback({ ...DEFAULT_SETTINGS, ...next });
+    const stored = (changes[SETTINGS_KEY].newValue ?? {}) as Partial<ExtensionSettings>;
+    const { settings } = sanitizeSettings(stored);
+    callback(settings);
   });
 }
 

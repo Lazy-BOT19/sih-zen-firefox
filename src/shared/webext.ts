@@ -58,7 +58,11 @@ export interface WebExtBrowser {
       addListener(callback: (notificationId: string) => void): void;
     };
   };
-  action: {
+  action?: {
+    setBadgeText(details: { text: string }): Promise<void>;
+    setBadgeBackgroundColor(details: { color: string }): Promise<void>;
+  };
+  browserAction?: {
     setBadgeText(details: { text: string }): Promise<void>;
     setBadgeBackgroundColor(details: { color: string }): Promise<void>;
   };

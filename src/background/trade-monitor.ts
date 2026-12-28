@@ -15,7 +15,8 @@ export async function configureTradeAlarm(): Promise<void> {
       periodInMinutes: period,
     });
   } else {
-    await webext.action.setBadgeText({ text: '' });
+    const actionApi = webext.browserAction ?? webext.action;
+    await actionApi?.setBadgeText({ text: '' });
   }
 }
 
@@ -31,8 +32,9 @@ export async function checkIncomingTradeOffers(notifyOnIncrease = true): Promise
     const incomingMatches = html.match(/id="tradeofferid_\d+"/g);
     const activeCount = incomingMatches ? incomingMatches.length : 0;
 
-    await webext.action.setBadgeBackgroundColor({ color: '#0ea5e9' });
-    await webext.action.setBadgeText({ text: activeCount > 0 ? String(activeCount) : '' });
+    const actionApi = webext.browserAction ?? webext.action;
+    await actionApi?.setBadgeBackgroundColor({ color: '#0ea5e9' });
+    await actionApi?.setBadgeText({ text: activeCount > 0 ? String(activeCount) : '' });
 
     const stored = await webext.storage.local.get(LAST_COUNT_KEY);
     const prevCount = typeof stored[LAST_COUNT_KEY] === 'number' ? stored[LAST_COUNT_KEY] : 0;

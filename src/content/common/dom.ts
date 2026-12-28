@@ -41,7 +41,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   if (props.type && (node instanceof HTMLButtonElement || node instanceof HTMLInputElement)) {
     node.type = props.type;
   }
-  if (props.value !== undefined && (node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement)) {
+  if (
+    props.value !== undefined &&
+    (node instanceof HTMLInputElement ||
+      node instanceof HTMLSelectElement ||
+      node instanceof HTMLTextAreaElement ||
+      node instanceof HTMLOptionElement)
+  ) {
     node.value = props.value;
   }
   if (props.placeholder && (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) {

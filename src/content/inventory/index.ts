@@ -1,3 +1,4 @@
+import { SKINPORT_SUPPORTED_APPS } from '../../shared/constants';
 import { parseStickersFromDescriptions } from '../../shared/cs2-parser';
 import { formatCurrency, resolveSteamCurrencyCode } from '../../shared/currency';
 import { getActiveLanguage, resolveLanguage, setActiveLanguage, t } from '../../shared/i18n';
@@ -73,9 +74,11 @@ async function initInventory(): Promise<void> {
   let pricingBusy = false;
   let pricingGeneration = 0;
 
-  const isOwnInventory =
-    Boolean(pageCtx.steamId) &&
-    (pageCtx.steamId === pageCtx.profileSteamId || window.location.pathname.startsWith('/my/'));
+  let isOwnInventory =
+    Boolean(pageCtx.viewingOwnProfile) ||
+    (Boolean(pageCtx.steamId) &&
+      (pageCtx.steamId === (pageCtx.inventoryOwnerSteamId ?? pageCtx.profileSteamId) ||
+        window.location.pathname.startsWith('/my/')));
 
   const mountTarget =
     document.getElementById('inventories') ??
@@ -168,6 +171,24 @@ async function initInventory(): Promise<void> {
 
   const currencyPill = el('span', { className: 'sihz-pill', text: currency });
 
+  const sellActionRow = el('div', { className: 'sihz-controls-row' }, [
+    loadAllBtn,
+    settings.enableStacking ? stackBtn : null,
+    multiSelectBtn,
+    selectVisibleBtn,
+    selectDupBtn,
+    clearSelBtn,
+    bulkSellBtn,
+  ]);
+
+  const syncSellButtonsVisibility = () => {
+    const show = isOwnInventory && settings.enableQuickSell;
+    for (const btn of [multiSelectBtn, selectVisibleBtn, selectDupBtn, clearSelBtn, bulkSellBtn]) {
+      btn.style.display = show ? 'inline-flex' : 'none';
+    }
+  };
+  syncSellButtonsVisibility();
+
   toolbar.append(
     el('div', { className: 'sihz-panel-header' }, [
       el('div', { className: 'sihz-brand' }, [
@@ -194,15 +215,7 @@ async function initInventory(): Promise<void> {
         statSourceVal,
       ]),
     ]),
-    el('div', { className: 'sihz-controls-row' }, [
-      loadAllBtn,
-      settings.enableStacking ? stackBtn : null,
-      isOwnInventory && settings.enableQuickSell ? multiSelectBtn : null,
-      isOwnInventory && settings.enableQuickSell ? selectVisibleBtn : null,
-      isOwnInventory && settings.enableQuickSell ? selectDupBtn : null,
-      isOwnInventory && settings.enableQuickSell ? clearSelBtn : null,
-      isOwnInventory && settings.enableQuickSell ? bulkSellBtn : null,
-    ]),
+    sellActionRow,
     el('div', { className: 'sihz-controls-row' }, [
       searchInput,
       sortSelect,
@@ -398,6 +411,10 @@ async function initInventory(): Promise<void> {
         currentAppId = state.appId;
       }
       ownerSteamId = state.ownerSteamId ?? ownerSteamId;
+      if (pageCtx.steamId && ownerSteamId && pageCtx.steamId === ownerSteamId) {
+        isOwnInventory = true;
+        syncSellButtonsVisibility();
+      }
       totalCount = state.totalCount;
       currentItems = state.items;
       itemsByAssetId.clear();
@@ -429,7 +446,11 @@ async function initInventory(): Promise<void> {
         return;
       }
 
-      if (activeSource === 'steam' || activeSource === 'csfloat') {
+      const shouldRunSteamFallback =
+        activeSource === 'skinport' && !SKINPORT_SUPPORTED_APPS.has(state.appId);
+
+      if (activeSource === 'steam' || activeSource === 'csfloat' || shouldRunSteamFallback) {
+        const effectiveLiveSource = shouldRunSteamFallback ? 'steam' : activeSource;
         const marketableByName = new Map<string, boolean>();
         for (const item of state.items) {
           if (item.market_hash_name && item.marketable) {
@@ -459,16 +480,16 @@ async function initInventory(): Promise<void> {
         const needsLive = orderedNames.filter((name) => {
           if (!marketableByName.get(name)) return false;
           const entry = priceMap.get(priceKey(state.appId, name));
-          if (activeSource === 'steam') return !entry || entry.steamLowest === null;
-          if (activeSource === 'csfloat') {
+          if (effectiveLiveSource === 'steam') return !entry || entry.steamLowest === null;
+          if (effectiveLiveSource === 'csfloat') {
             return state.appId === 730 && (!entry || entry.csfloatLowest === null);
           }
           return false;
         });
 
         if (needsLive.length > 0) {
-          const chunkSize = activeSource === 'csfloat' ? 6 : 4;
-          const srcLabel = sourceLabel();
+          const chunkSize = effectiveLiveSource === 'csfloat' ? 6 : 4;
+          const srcLabel = shouldRunSteamFallback ? t('sourceSteam') : sourceLabel();
           let done = 0;
 
           for (let i = 0; i < needsLive.length; i += chunkSize) {
@@ -680,6 +701,7 @@ async function initInventory(): Promise<void> {
     currencyPill.textContent = currency;
     setActiveLanguage(resolveLanguage(next.language, webext.i18n.getUILanguage()));
     statSourceVal.textContent = sourceLabel();
+    syncSellButtonsVisibility();
 
     if (
       prevCurrency !== currency ||
