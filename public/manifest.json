@@ -44,7 +44,8 @@
     "https://api.csfloat.com/*",
     "https://csfloat.com/*",
     "https://api.pricempire.com/*",
-    "https://api.frankfurter.app/*"
+    "https://api.frankfurter.app/*",
+    "https://prices.csgotrader.app/*"
   ],
   "content_scripts": [
     {

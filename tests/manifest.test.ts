@@ -14,6 +14,7 @@ describe('manifest.json (Gecko MV2)', () => {
     expect(manifest.permissions).toContain('https://steamcommunity.com/*');
     expect(manifest.permissions).toContain('https://api.skinport.com/*');
     expect(manifest.permissions).toContain('https://csfloat.com/*');
+    expect(manifest.permissions).toContain('https://prices.csgotrader.app/*');
   });
 
   it('uses non-persistent background.scripts and MV2 web_accessible_resources', () => {

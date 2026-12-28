@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  parseCdnCsfloatEntry,
+  parseCdnSkinportEntry,
+  parseCdnSteamEntry,
   parseCsfloatListingsResponse,
   pickPrimaryPrice,
 } from '../src/background/pricing-service';
@@ -59,5 +62,39 @@ describe('pricing-service', () => {
       lowestUsd: null,
       listingId: null,
     });
+  });
+
+  it('parses CSGOTrader CDN bulk JSON entries for skinport, steam, and csfloat', () => {
+    expect(parseCdnSkinportEntry({ starting_at: 3.11, suggested_price: 3.5 })).toEqual({
+      min: 3.11,
+      suggested: 3.5,
+    });
+    expect(parseCdnSkinportEntry({ starting_at: null, suggested_price: null })).toBeNull();
+
+    expect(
+      parseCdnSteamEntry({ last_24h: 4.33, last_7d: 4.18, last_30d: 3.83, last_90d: 4.66 }),
+    ).toEqual({
+      min: 4.33,
+      suggested: 4.18,
+    });
+    expect(
+      parseCdnSteamEntry({ last_24h: null, last_7d: 8.93, last_30d: 7.5, last_90d: 6 }),
+    ).toEqual({
+      min: 8.93,
+      suggested: 8.93,
+    });
+    expect(parseCdnSteamEntry({ last_24h: null, last_7d: null })).toBeNull();
+
+    expect(
+      parseCdnCsfloatEntry({ price: 0.46, starting_at: { price: 0.44 }, highest_order: { price: 0.22 } }),
+    ).toEqual({
+      min: 0.44,
+      suggested: 0.44,
+    });
+    expect(parseCdnCsfloatEntry({ price: 1190.9 })).toEqual({
+      min: 1190.9,
+      suggested: 1190.9,
+    });
+    expect(parseCdnCsfloatEntry({})).toBeNull();
   });
 });

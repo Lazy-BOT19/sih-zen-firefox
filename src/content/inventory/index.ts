@@ -438,11 +438,10 @@ async function initInventory(): Promise<void> {
       decorateAllVisibleTiles();
       updateTotals();
 
-      // Pass 2 (progressive live fetch when user selected Steam or CSFloat as primary source).
+      // Pass 2 (progressive live fetch when user selected Steam/CSFloat or app lacks Skinport bulk).
       const activeSource = settings.priceSource;
       if (activeSource === 'csfloat' && !settings.csfloatApiKey.trim()) {
-        showToast(t('invCsfloatKeyMissing'), 'warn', 5000);
-        statusLine.textContent = t('invCsfloatKeyMissing');
+        // CDN csfloat.json already populated baseline prices in Pass 1; skip per-item API calls.
         return;
       }
 
@@ -480,7 +479,9 @@ async function initInventory(): Promise<void> {
         const needsLive = orderedNames.filter((name) => {
           if (!marketableByName.get(name)) return false;
           const entry = priceMap.get(priceKey(state.appId, name));
-          if (effectiveLiveSource === 'steam') return !entry || entry.steamLowest === null;
+          if (effectiveLiveSource === 'steam') {
+            return !entry || entry.steamLowest === null;
+          }
           if (effectiveLiveSource === 'csfloat') {
             return state.appId === 730 && (!entry || entry.csfloatLowest === null);
           }

@@ -26,12 +26,29 @@ interface SteamWindow extends Window {
   };
   g_ActiveInventory?: {
     appid?: number;
+    m_appid?: number | string;
     contextid?: string;
+    m_contextid?: string | number;
     m_owner?: { strSteamId?: string };
     m_cItems?: number;
     m_bFullyLoaded?: boolean;
     m_rgAssets?: Record<string, SteamRawAsset>;
-    m_rgChildInventories?: Record<string, { m_rgAssets?: Record<string, SteamRawAsset>; m_cItems?: number; m_bFullyLoaded?: boolean; contextid?: string }>;
+    m_rgDescriptions?: Record<string, SteamRawDescription>;
+    rgDescriptions?: Record<string, SteamRawDescription>;
+    m_rgChildInventories?: Record<
+      string,
+      {
+        m_rgAssets?: Record<string, SteamRawAsset>;
+        m_rgDescriptions?: Record<string, SteamRawDescription>;
+        rgDescriptions?: Record<string, SteamRawDescription>;
+        m_cItems?: number;
+        m_bFullyLoaded?: boolean;
+        m_appid?: number | string;
+        appid?: number | string;
+        m_contextid?: string | number;
+        contextid?: string;
+      }
+    >;
     LoadCompleteInventory?: () => { done?: (cb: () => void) => void; fail?: (cb: () => void) => void } | Promise<unknown>;
     GetItemCount?: () => number;
   };
@@ -134,15 +151,33 @@ if (!w.__SIH_ZEN_BRIDGE_INSTALLED__) {
     return Number.isFinite(n) ? n : null;
   }
 
-  function normalizeAsset(raw: SteamRawAsset, fallbackAppId: number, fallbackContextId: string): SteamInventoryItem {
-    const desc = raw.description ?? raw;
+  function detectActiveTabAppId(): number {
+    const activeTab = document.querySelector<HTMLElement>('.games_list_tab.active');
+    const tabMatch = activeTab?.id.match(/inventory_link_(\d+)/);
+    if (tabMatch) return Number.parseInt(tabMatch[1], 10);
+
+    const visibleCtn = document.querySelector<HTMLElement>(
+      '#inventories .inventory_ctn:not([style*="display: none"])',
+    );
+    const ctnMatch = visibleCtn?.id.match(/^inventory_\d+_(\d+)_\d+$/);
+    if (ctnMatch) return Number.parseInt(ctnMatch[1], 10);
+
+    return 0;
+  }
+
+  function normalizeAsset(
+    raw: SteamRawAsset,
+    fallbackAppId: number,
+    fallbackContextId: string,
+    descriptionsMap?: Record<string, SteamRawDescription>,
+  ): SteamInventoryItem {
+    const descKey = `${raw.classid ?? ''}_${raw.instanceid ?? '0'}`;
+    const desc: SteamRawDescription = raw.description ?? descriptionsMap?.[descKey] ?? raw;
     const assetid = String(raw.assetid ?? raw.id ?? '');
-    const appid = Number(raw.appid ?? fallbackAppId);
+    const appid = Number(raw.appid ?? fallbackAppId) || fallbackAppId;
     const contextid = String(raw.contextid ?? fallbackContextId);
     const pubFee =
-      raw.description?.market_fee !== undefined
-        ? parseFloatOrNull(raw.description.market_fee)
-        : null;
+      desc.market_fee !== undefined ? parseFloatOrNull(desc.market_fee) : null;
 
     return {
       assetid,
@@ -192,28 +227,41 @@ if (!w.__SIH_ZEN_BRIDGE_INSTALLED__) {
       return { ready: false, appId: 0, contextId: '2', ownerSteamId: null, loadedCount: 0, totalCount: 0, fullyLoaded: false, items: [] as SteamInventoryItem[] };
     }
 
-    const appId = Number(inv.appid ?? 0);
-    const contextId = String(inv.contextid ?? '2');
+    let appId = Number(inv.m_appid ?? inv.appid ?? 0) || detectActiveTabAppId();
+    const contextId = String(inv.m_contextid ?? inv.contextid ?? '2');
     const ownerSteamId = inv.m_owner?.strSteamId ?? w.g_rgProfileData?.steamid ?? w.g_steamID ?? null;
+    const rootDescs = inv.m_rgDescriptions ?? inv.rgDescriptions;
     const items: SteamInventoryItem[] = [];
     const seen = new Set<string>();
 
-    const collectAssets = (assets: Record<string, SteamRawAsset> | undefined, ctxId: string) => {
+    const collectAssets = (
+      assets: Record<string, SteamRawAsset> | undefined,
+      aId: number,
+      ctxId: string,
+      descs?: Record<string, SteamRawDescription>,
+    ) => {
       if (!assets) return;
       for (const raw of Object.values(assets)) {
         if (!raw) continue;
-        const normalized = normalizeAsset(raw, appId, ctxId);
+        const normalized = normalizeAsset(raw, aId, ctxId, descs ?? rootDescs);
         if (!normalized.assetid || seen.has(`${normalized.contextid}:${normalized.assetid}`)) continue;
         seen.add(`${normalized.contextid}:${normalized.assetid}`);
         items.push(normalized);
       }
     };
 
-    collectAssets(inv.m_rgAssets, contextId);
+    collectAssets(inv.m_rgAssets, appId, contextId, rootDescs);
     if (inv.m_rgChildInventories) {
       for (const child of Object.values(inv.m_rgChildInventories)) {
-        collectAssets(child.m_rgAssets, String(child.contextid ?? contextId));
+        const childAppId = Number(child.m_appid ?? child.appid ?? appId) || appId;
+        const childCtxId = String(child.m_contextid ?? child.contextid ?? contextId);
+        const childDescs = child.m_rgDescriptions ?? child.rgDescriptions ?? rootDescs;
+        collectAssets(child.m_rgAssets, childAppId, childCtxId, childDescs);
       }
+    }
+
+    if (appId === 0 && items.length > 0 && items[0].appid > 0) {
+      appId = items[0].appid;
     }
 
     let totalCount = inv.m_cItems ?? items.length;

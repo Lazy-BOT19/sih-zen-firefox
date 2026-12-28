@@ -63,18 +63,23 @@ async function handleMessage(msg: RuntimeMessage): Promise<unknown> {
   }
 }
 
+const hasNativeBrowserPromise = typeof (globalThis as { browser?: unknown }).browser !== 'undefined';
+
 webext.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const msg = message as RuntimeMessage | undefined;
   if (!msg || typeof msg.type !== 'string') {
     return false;
   }
 
-  handleMessage(msg)
-    .then((result) => sendResponse(result))
-    .catch((err) => {
-      console.error('[SIH Zen Background] Error handling message:', msg.type, err);
-      sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
-    });
+  const promise = handleMessage(msg).catch((err) => {
+    console.error('[SIH Zen Background] Error handling message:', msg.type, err);
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  });
 
-  return true; // keep async response channel open in Gecko MV3
+  if (hasNativeBrowserPromise) {
+    return promise;
+  }
+
+  void promise.then((result) => sendResponse(result));
+  return true;
 });

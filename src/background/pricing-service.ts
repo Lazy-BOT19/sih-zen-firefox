@@ -45,13 +45,20 @@ const skinportQueue = new RateLimitedQueue({
   minIntervalMs: 1000,
   maxRequestsPerWindow: 7,
   windowMs: 5 * 60_000,
-  maxRetries: 1,
-  baseBackoffMs: 10_000,
+  maxRetries: 0,
+  baseBackoffMs: 30_000,
   maxBackoffMs: 60_000,
 });
 
 const skinportInFlight = new Map<string, Promise<Record<string, SkinportItemEntry>>>();
 let fxInFlight: Promise<Record<string, number>> | null = null;
+
+// In-memory TTL cache for CSGOTrader CloudFront bulk CS2 price feeds (avoids storage quota issues).
+const CDN_TTL_MS = 30 * 60 * 1000;
+type CdnFeedKind = 'skinport' | 'steam' | 'csfloat';
+type CdnParsedEntry = { min: number | null; suggested: number | null };
+const cdnCache = new Map<CdnFeedKind, { updatedAt: number; data: Record<string, CdnParsedEntry> }>();
+const cdnInFlight = new Map<CdnFeedKind, Promise<Record<string, CdnParsedEntry>>>();
 
 // Built-in fallback rates (USD -> currency) used only if FX endpoint is unreachable.
 const FALLBACK_USD_RATES: Record<ResolvedCurrencyCode, number> = {
@@ -86,6 +93,97 @@ interface SkinportApiRow {
 interface CsfloatListingRow {
   id?: string | number;
   price?: number;
+}
+
+function asPositiveNumber(val: unknown): number | null {
+  return typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : null;
+}
+
+function roundMoney(val: number): number {
+  return Math.round(val * 100) / 100;
+}
+
+export function parseCdnSkinportEntry(raw: unknown): CdnParsedEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as { starting_at?: unknown; suggested_price?: unknown };
+  const min = asPositiveNumber(row.starting_at);
+  const suggested = asPositiveNumber(row.suggested_price);
+  if (min === null && suggested === null) return null;
+  return { min, suggested };
+}
+
+export function parseCdnSteamEntry(raw: unknown): CdnParsedEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as {
+    last_24h?: unknown;
+    last_7d?: unknown;
+    last_30d?: unknown;
+    last_90d?: unknown;
+  };
+  const price =
+    asPositiveNumber(row.last_24h) ??
+    asPositiveNumber(row.last_7d) ??
+    asPositiveNumber(row.last_30d) ??
+    asPositiveNumber(row.last_90d);
+  if (price === null) return null;
+  return { min: price, suggested: asPositiveNumber(row.last_7d) ?? price };
+}
+
+export function parseCdnCsfloatEntry(raw: unknown): CdnParsedEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as {
+    price?: unknown;
+    starting_at?: { price?: unknown } | null;
+  };
+  const price =
+    asPositiveNumber(row.starting_at?.price) ?? asPositiveNumber(row.price);
+  if (price === null) return null;
+  return { min: price, suggested: price };
+}
+
+async function fetchCdnFeed(kind: CdnFeedKind): Promise<Record<string, CdnParsedEntry>> {
+  const cached = cdnCache.get(kind);
+  if (cached && Date.now() - cached.updatedAt <= CDN_TTL_MS) {
+    return cached.data;
+  }
+
+  const existing = cdnInFlight.get(kind);
+  if (existing) return existing;
+
+  const parser =
+    kind === 'skinport'
+      ? parseCdnSkinportEntry
+      : kind === 'steam'
+        ? parseCdnSteamEntry
+        : parseCdnCsfloatEntry;
+
+  const task = (async (): Promise<Record<string, CdnParsedEntry>> => {
+    try {
+      const res = await fetch(`https://prices.csgotrader.app/latest/${kind}.json`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        throw new HttpStatusError(res.status, `CDN ${kind} HTTP ${res.status}`);
+      }
+      const raw = (await res.json()) as Record<string, unknown>;
+      const parsed: Record<string, CdnParsedEntry> = {};
+      for (const [name, entry] of Object.entries(raw)) {
+        const p = parser(entry);
+        if (p) parsed[name] = p;
+      }
+      cdnCache.set(kind, { updatedAt: Date.now(), data: parsed });
+      return parsed;
+    } catch (err) {
+      console.warn(`[SIH Zen] CDN ${kind} feed failed:`, err);
+      return cached?.data ?? {};
+    } finally {
+      cdnInFlight.delete(kind);
+    }
+  })();
+
+  cdnInFlight.set(kind, task);
+  return task;
 }
 
 function parseRetryAfter(header: string | null): number | null {
@@ -149,7 +247,7 @@ export async function getUsdToCurrencyRate(currency: ResolvedCurrencyCode): Prom
         if (!res.ok) throw new HttpStatusError(res.status, `FX HTTP ${res.status}`);
         const json = (await res.json()) as { rates?: Record<string, number> };
         if (json?.rates && typeof json.rates === 'object') {
-          await setCachedFxRates(json.rates);
+          await setCachedFxRates(json.rates).catch(() => undefined);
           return json.rates;
         }
       } catch (err) {
@@ -168,6 +266,23 @@ export async function getUsdToCurrencyRate(currency: ResolvedCurrencyCode): Prom
     : FALLBACK_USD_RATES[currency];
 }
 
+async function buildSkinportFromCdn(currency: ResolvedCurrencyCode): Promise<Record<string, SkinportItemEntry>> {
+  const [cdn, usdRate] = await Promise.all([
+    fetchCdnFeed('skinport'),
+    getUsdToCurrencyRate(currency),
+  ]);
+  const map: Record<string, SkinportItemEntry> = {};
+  for (const [name, entry] of Object.entries(cdn)) {
+    map[name] = {
+      min: entry.min !== null ? roundMoney(entry.min * usdRate) : null,
+      suggested: entry.suggested !== null ? roundMoney(entry.suggested * usdRate) : null,
+      median: null,
+      quantity: 0,
+    };
+  }
+  return map;
+}
+
 export async function getSkinportBulkMap(
   appId: number,
   currency: ResolvedCurrencyCode,
@@ -179,7 +294,7 @@ export async function getSkinportBulkMap(
 
   if (!forceRefresh) {
     const cached = await getSkinportCache(appId, currency);
-    if (cached) return cached;
+    if (cached && Object.keys(cached).length > 0) return cached;
   }
 
   const inflightKey = `${appId}:${currency}`;
@@ -188,6 +303,11 @@ export async function getSkinportBulkMap(
 
   const task = (async (): Promise<Record<string, SkinportItemEntry>> => {
     try {
+      // Skip hitting api.skinport.com while in 429 cooldown and serve CDN feed immediately.
+      if (skinportQueue.getCooldownRemainingMs() > 0 && appId === 730) {
+        return await buildSkinportFromCdn(currency);
+      }
+
       const map = await skinportQueue.enqueue(`skinport:${inflightKey}`, async () => {
         const url = `https://api.skinport.com/v1/items?app_id=${appId}&currency=${currency}`;
         const res = await fetch(url, {
@@ -217,17 +337,20 @@ export async function getSkinportBulkMap(
             marketPage: row.market_page,
           };
         }
-        await setSkinportCache(appId, currency, built);
+        await setSkinportCache(appId, currency, built).catch(() => undefined);
         return built;
       });
-      return map;
+      if (Object.keys(map).length > 0) return map;
     } catch (err) {
-      console.warn('[SIH Zen] Skinport fetch failed, falling back to stale cache:', err);
-      const stale = await getSkinportCache(appId, currency, true);
-      return stale ?? {};
+      console.warn('[SIH Zen] Skinport API unavailable, falling back to CDN/cache:', err);
     } finally {
       skinportInFlight.delete(inflightKey);
     }
+
+    const stale = await getSkinportCache(appId, currency, true);
+    if (stale && Object.keys(stale).length > 0) return stale;
+    if (appId === 730) return buildSkinportFromCdn(currency);
+    return {};
   })();
 
   skinportInFlight.set(inflightKey, task);
@@ -279,7 +402,7 @@ async function fetchSteamPriceOverview(
         volume: Number.isFinite(parsedVol) ? parsedVol : null,
         updatedAt: Date.now(),
       };
-      await setCachedSteamPrice(appId, currency, marketHashName, entry);
+      await setCachedSteamPrice(appId, currency, marketHashName, entry).catch(() => undefined);
       return entry;
     });
   } catch (err) {
@@ -327,7 +450,7 @@ async function fetchCsfloatLowestPrice(
         listingId: parsed.listingId,
         updatedAt: Date.now(),
       };
-      await setCachedCsfloatPrice(marketHashName, entry);
+      await setCachedCsfloatPrice(marketHashName, entry).catch(() => undefined);
       return entry;
     });
   } catch (err) {
@@ -403,7 +526,11 @@ export async function getPricesBatch(
 
   for (const [appId, nameSet] of byApp.entries()) {
     const names = Array.from(nameSet);
-    const [skinportMap, cachedSteam, cachedCsfloat] = await Promise.all([
+    const loadCdnSteam = appId === 730;
+    const loadCdnCsfloat =
+      appId === 730 && (settings.priceSource === 'csfloat' || Boolean(options.fetchCsfloat));
+
+    const [skinportMap, cachedSteam, cachedCsfloat, cdnSteam, cdnCsfloat] = await Promise.all([
       SKINPORT_SUPPORTED_APPS.has(appId)
         ? getSkinportBulkMap(appId, currency)
         : Promise.resolve<Record<string, SkinportItemEntry>>({}),
@@ -411,6 +538,12 @@ export async function getPricesBatch(
       appId === 730
         ? getCachedCsfloatPrices(names, ttlMs)
         : Promise.resolve<Map<string, CachedCsfloatPrice>>(new Map()),
+      loadCdnSteam
+        ? fetchCdnFeed('steam')
+        : Promise.resolve<Record<string, CdnParsedEntry>>({}),
+      loadCdnCsfloat
+        ? fetchCdnFeed('csfloat')
+        : Promise.resolve<Record<string, CdnParsedEntry>>({}),
     ]);
 
     const livePromises: Promise<void>[] = [];
@@ -419,15 +552,19 @@ export async function getPricesBatch(
       const sp = skinportMap[name];
       const st = cachedSteam.get(name) ?? null;
       const csf = cachedCsfloat.get(name) ?? null;
+      const cdnSt = cdnSteam[name];
+      const cdnCsf = cdnCsfloat[name];
 
-      const csfloatLowestUsd = csf?.lowestUsd ?? null;
+      const csfloatLowestUsd = csf?.lowestUsd ?? cdnCsf?.min ?? null;
       const csfloatLowest =
-        csfloatLowestUsd !== null ? Number((csfloatLowestUsd * usdRate).toFixed(2)) : null;
+        csfloatLowestUsd !== null ? roundMoney(csfloatLowestUsd * usdRate) : null;
 
       const skinportMin = sp?.min ?? null;
       const skinportSuggested = sp?.suggested ?? null;
-      const steamLowest = st?.lowest ?? null;
-      const steamMedian = st?.median ?? null;
+      const steamLowest =
+        st?.lowest ?? (cdnSt?.min !== undefined && cdnSt.min !== null ? roundMoney(cdnSt.min * usdRate) : null);
+      const steamMedian =
+        st?.median ?? (cdnSt?.suggested !== undefined && cdnSt.suggested !== null ? roundMoney(cdnSt.suggested * usdRate) : null);
 
       const picked = pickPrimaryPrice(
         settings.priceSource,
@@ -464,7 +601,7 @@ export async function getPricesBatch(
         (options.fetchLiveSteam ||
           (options.fetchLivePrimary &&
             (settings.priceSource === 'steam' ||
-              (settings.priceSource === 'skinport' && !sp))));
+              (settings.priceSource === 'skinport' && !sp && !cdnSt))));
 
       if (shouldFetchSteam) {
         livePromises.push(
@@ -501,7 +638,7 @@ export async function getPricesBatch(
             entry.csfloatLowestUsd = fetched.lowestUsd;
             entry.csfloatListingId = fetched.listingId ?? null;
             entry.csfloatLowest =
-              fetched.lowestUsd !== null ? Number((fetched.lowestUsd * usdRate).toFixed(2)) : null;
+              fetched.lowestUsd !== null ? roundMoney(fetched.lowestUsd * usdRate) : null;
             entry.updatedAt = fetched.updatedAt;
             const repicked = pickPrimaryPrice(
               settings.priceSource,
